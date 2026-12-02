@@ -1,4 +1,4 @@
-# POC 03 – RAG lite stack
+# POC 02 – RAG lite stack
 #
 #   ../docs/**  ──terraform──►  S3 docs bucket
 #                                   │  start-ingestion-job (workflow step)
@@ -29,7 +29,7 @@ module "kb" {
   source = "../../modules/knowledge-base"
 
   name                     = var.name_prefix
-  description              = "POC 03: fictional company policies (HR, IT, engineering)"
+  description              = "POC 02: fictional company policies (HR, IT, engineering)"
   docs_dir                 = "${path.module}/../docs"
   embedding_model_id       = var.embedding_model_id
   embedding_dimensions     = var.embedding_dimensions
@@ -47,7 +47,7 @@ resource "random_password" "access_key" {
 
 resource "aws_ssm_parameter" "access_key" {
   name        = "/${var.name_prefix}/access-key"
-  description = "Shared key for the POC 03 RAG UI"
+  description = "Shared key for the POC 02 RAG UI"
   type        = "SecureString"
   value       = random_password.access_key.result
 }

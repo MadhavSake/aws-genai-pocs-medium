@@ -1,26 +1,20 @@
-name: deploy poc-03-rag lite
+name: deploy poc-03-guardrails lite
 
-# - Push to main touching this POC or shared modules -> plan only (no changes).
-# - Actions tab -> "Run workflow":
-#     plan     show changes
-#     apply    deploy, start an ingestion job, wait for it, run the RAG smoke test
-#     ingest   re-sync the knowledge base from the docs bucket, then smoke test
-#     destroy  remove everything (run the inventory workflow afterwards)
-# AWS access is through GitHub OIDC; the role trusts only the main branch of this repo.
+# Push to main touching this POC -> plan only. Actions tab -> Run workflow -> plan / apply / destroy.
+# apply also runs poc-03-guardrails/smoke-test.sh (ApplyGuardrail checks).
 
 on:
   push:
     branches: [main]
     paths:
-      - "poc-03-rag/**"
-      - "modules/knowledge-base/**"
+      - "poc-03-guardrails/**"
       - ".github/workflows/deploy-poc-03-lite.yml"
   workflow_dispatch:
     inputs:
       action:
         description: "What to run"
         type: choice
-        options: [plan, apply, ingest, destroy]
+        options: [plan, apply, destroy]
         default: plan
 
 permissions:
@@ -28,212 +22,65 @@ permissions:
   contents: read
 
 concurrency:
-  group: poc-03-rag-lite
+  group: poc-03-guardrails-lite
   cancel-in-progress: false
 
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  STATE_KEY: poc-03-rag/lite/terraform.tfstate
+  STATE_KEY: poc-03-guardrails/lite/terraform.tfstate
   ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'plan' }}
-  REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
 
 jobs:
   terraform:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'plan' }}
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != '' && vars.TF_STATE_BUCKET != ''
     defaults:
       run:
-        working-directory: poc-03-rag/lite
+        working-directory: poc-03-guardrails/lite
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check repository variables
-        id: vars
-        env:
-          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          BUCKET: ${{ vars.TF_STATE_BUCKET }}
-        run: |
-          if [ -z "$ROLE" ] || [ -z "$BUCKET" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::AWS_DEPLOY_ROLE_ARN / TF_STATE_BUCKET repo variables are not set. Skipping."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Configure AWS credentials (OIDC)
-        if: steps.vars.outputs.configured == 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           role-session-name: gha-poc03-lite-${{ github.run_id }}
-          aws-region: ${{ env.REGION }}
-
-      - name: Preflight - models
-        if: steps.vars.outputs.configured == 'true' && env.ACTION != 'destroy'
-        env:
-          OVERRIDE: ${{ vars.BEDROCK_MODEL_ID }}
-        run: |
-          MODEL_ID="${OVERRIDE:-$(sed -n '/variable "model_id"/,/^}/s/.*default *= *"\(.*\)".*/\1/p' variables.tf)}"
-          EMBED_ID=$(sed -n '/variable "embedding_model_id"/,/^}/s/.*default *= *"\(.*\)".*/\1/p' variables.tf)
-          FOUNDATION_ID=$(echo "$MODEL_ID" | sed -E 's/^(us|eu|apac|au|jp|ca|in|global|us-gov)\.//')
-
-          if aws bedrock get-inference-profile --region "$REGION" --inference-profile-identifier "$MODEL_ID" >/dev/null 2>&1; then
-            echo "OK: generation profile $MODEL_ID"
-          else
-            echo "::error::Generation inference profile $MODEL_ID not found in $REGION. Set repo variable BEDROCK_MODEL_ID."
-            exit 1
-          fi
-          if aws bedrock get-foundation-model --region "$REGION" --model-identifier "$EMBED_ID" >/dev/null 2>&1; then
-            echo "OK: embedding model $EMBED_ID"
-          else
-            echo "::error::Embedding model $EMBED_ID is not offered in $REGION."
-            exit 1
-          fi
-
-          # Access (not just availability). Ingestion and answers fail without it.
-          for M in "$FOUNDATION_ID" "$EMBED_ID"; do
-            AUTH=$(aws bedrock get-foundation-model-availability --region "$REGION" --model-id "$M" \
-              --query authorizationStatus --output text 2>/dev/null || echo UNKNOWN)
-            echo "::notice title=Bedrock authorization $M::$AUTH"
-            [ "$AUTH" = "AUTHORIZED" ] || echo "::warning::$M is $AUTH. Infrastructure deploys, but ingestion and answers will fail until Bedrock access is enabled for this account."
-          done
-
-          echo "TF_VAR_model_id=$MODEL_ID" >> "$GITHUB_ENV"
-          echo "TF_VAR_foundation_model_id=$FOUNDATION_ID" >> "$GITHUB_ENV"
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
 
       - uses: hashicorp/setup-terraform@v3
-        if: steps.vars.outputs.configured == 'true'
         with:
           terraform_version: "~1.10"
           terraform_wrapper: false
 
       - name: terraform init
-        if: steps.vars.outputs.configured == 'true'
         run: |
           terraform init \
             -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
             -backend-config="key=${STATE_KEY}" \
-            -backend-config="region=${REGION}" \
+            -backend-config="region=${{ vars.AWS_REGION || 'ap-south-1' }}" \
             -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
 
       - name: terraform plan
-        if: steps.vars.outputs.configured == 'true' && env.ACTION != 'ingest'
         run: |
           set -o pipefail
           if [ "$ACTION" = "destroy" ]; then DESTROY="-destroy"; else DESTROY=""; fi
           terraform plan $DESTROY -no-color -out=tfplan | tee plan.log
-          echo "::notice title=Plan (${ACTION})::$(grep -E '^(Plan:|No changes)' plan.log | tail -1)"
-          {
-            echo "### Terraform plan (${ACTION})"
-            echo '```'
-            grep -E '^(Plan:|No changes|  # )' plan.log | tail -n 60
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Plan ($ACTION)::$(grep -E '^Plan:|No changes' plan.log | head -1)"
 
-      - name: terraform apply
-        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'destroy')
+      - name: terraform apply / destroy
+        if: env.ACTION == 'apply' || env.ACTION == 'destroy'
+        run: terraform apply -no-color tfplan
+
+      - name: Smoke test (ApplyGuardrail)
+        if: env.ACTION == 'apply'
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+          MODEL_ID: ${{ vars.BEDROCK_MODEL_ID || 'apac.amazon.nova-micro-v1:0' }}
         run: |
-          set -o pipefail
-          if ! terraform apply -no-color tfplan 2>&1 | tee apply.log; then
-            awk '/^Error: /{n=16} n>0{print; n--}' apply.log | paste -sd'|' - | tr '|' '\n' \
-              | awk 'BEGIN{b=""} /^Error: /{if(b!="")print b; b=$0; next} {gsub(/^ +/,""); if($0!="")b=b" | "$0} END{if(b!="")print b}' \
-              | head -n 10 | while IFS= read -r line; do echo "::error title=terraform apply::${line:0:900}"; done
-            exit 1
-          fi
-
-      - name: Ingest documents
-        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'ingest')
-        run: |
-          KB=$(terraform output -raw knowledge_base_id)
-          DS=$(terraform output -raw data_source_id)
-          JOB=$(aws bedrock-agent start-ingestion-job --region "$REGION" \
-            --knowledge-base-id "$KB" --data-source-id "$DS" \
-            --query ingestionJob.ingestionJobId --output text)
-          echo "Ingestion job $JOB"
-          for _ in $(seq 1 60); do
-            STATUS=$(aws bedrock-agent get-ingestion-job --region "$REGION" --knowledge-base-id "$KB" \
-              --data-source-id "$DS" --ingestion-job-id "$JOB" --query ingestionJob.status --output text)
-            case "$STATUS" in COMPLETE|FAILED|STOPPED) break ;; esac
-            sleep 10
-          done
-          JOBJSON=$(aws bedrock-agent get-ingestion-job --region "$REGION" --knowledge-base-id "$KB" \
-            --data-source-id "$DS" --ingestion-job-id "$JOB" --output json)
-          STATS=$(echo "$JOBJSON" | jq -c .ingestionJob.statistics)
-          echo "::notice title=Ingestion $STATUS::$STATS"
-          {
-            echo "### Ingestion: $STATUS"
-            echo '```json'
-            echo "$JOBJSON" | jq '.ingestionJob | {status, statistics, failureReasons}'
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "$JOBJSON" | jq -r '.ingestionJob.failureReasons[]?' | head -5 \
-            | while IFS= read -r line; do echo "::error title=Ingestion failure::${line:0:900}"; done
-          FAILED_DOCS=$(echo "$STATS" | jq '.numberOfDocumentsFailed // 0')
-          [ "$STATUS" = "COMPLETE" ] && [ "$FAILED_DOCS" -eq 0 ] || exit 1
-
-      - name: Show endpoints
-        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'ingest')
-        run: |
-          {
-            echo "### Deployed"
-            echo "- Ask URL: $(terraform output -raw ask_url)"
-            echo "- Knowledge base: \`$(terraform output -raw knowledge_base_id)\`"
-            echo "- Vector index: \`$(terraform output -raw vector_index_arn)\`"
-            echo "- Model: \`$(terraform output -raw model_id)\` · embeddings \`$(terraform output -raw embedding_model_id)\`"
-            echo "- Access key: \`aws ssm get-parameter --name $(terraform output -raw access_key_parameter) --with-decryption --query Parameter.Value --output text\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::notice title=Ask URL::$(terraform output -raw ask_url)"
-
-      - name: Smoke test
-        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'ingest')
-        run: |
-          URL=$(terraform output -raw ask_url)
-          KEY=$(aws ssm get-parameter --name "$(terraform output -raw access_key_parameter)" \
-            --with-decryption --query Parameter.Value --output text)
-          echo "::add-mask::$KEY"
-          FAIL=0
-          ask() { curl -sS --max-time 60 "$URL/api/ask" -H "content-type: application/json" -H "x-poc-key: $KEY" -d "$1" || echo '{"error":"request failed"}'; }
-          check() { # title, condition-result, details
-            if [ "$2" = "true" ]; then echo "::notice title=PASS $1::${3:0:400}"; else echo "::error title=FAIL $1::${3:0:600}"; FAIL=1; fi
-          }
-
-          echo "::notice title=Health::$(curl -sS --retry 5 --retry-all-errors --max-time 20 "$URL/api/health")"
-
-          # 1. Vector search finds the right document (no generation).
-          OUT=$(ask '{"question":"How many unused annual leave days can be carried forward?","mode":"retrieve"}')
-          check "retrieve top hit" "$(echo "$OUT" | jq '.sources[0].file == "leave-policy.md"')" "$(echo "$OUT" | jq -c '[.sources[]? | {file,score}]')"
-
-          # 2. Metadata filter: an IT-only search must not return HR documents.
-          OUT=$(ask '{"question":"hotel limit per night","mode":"retrieve","department":"it"}')
-          check "metadata filter" "$(echo "$OUT" | jq '(.sources // []) | all(.department == "it")')" "$(echo "$OUT" | jq -c '[.sources[]? | {file,department}]')"
-
-          # 3. Managed RAG answers with a citation.
-          OUT=$(ask '{"question":"How many unused annual leave days can I carry forward?","mode":"managed"}')
-          check "managed answer" "$(echo "$OUT" | jq '(.answer // "" | test("10")) and ((.sources // []) | length > 0)')" "$(echo "$OUT" | jq -c '{answer, files: [.sources[]?.file]}')"
-
-          # 4. Custom RAG (Retrieve + Converse) cites sources.
-          OUT=$(ask '{"question":"What is the hotel limit per night in Mumbai?","mode":"custom"}')
-          check "custom answer" "$(echo "$OUT" | jq '(.answer // "") | test("7,?000") and test("\\[[0-9]\\]")')" "$(echo "$OUT" | jq -c '{answer, usage}')"
-
-          # 5. Out-of-scope question: grounded refusal, not a hallucination.
-          OUT=$(ask '{"question":"What is the company share price today?","mode":"custom"}')
-          check "out of scope (custom)" "$(echo "$OUT" | jq '((.answer // "") | test("could not find"; "i")) and ((.sources // []) | length == 0)')" "$(echo "$OUT" | jq -c '{answer, sources: (.sources | length)}')"
-          # Managed mode uses our prompt template too; a general-knowledge fact must not be answered.
-          OUT=$(ask '{"question":"What is the capital of France?","mode":"managed"}')
-          check "out of scope (managed)" "$(echo "$OUT" | jq '((.answer // "") | test("could not find"; "i")) and ((.answer // "") | test("Paris") | not) and ((.sources // []) | length == 0)')" "$(echo "$OUT" | jq -c '{answer, sources: (.sources | length)}')"
-
-          # 6. No key -> 401.
-          CODE=$(curl -sS -o /dev/null -w '%{http_code}' "$URL/api/ask" -H "content-type: application/json" -d '{"question":"hi"}')
-          check "auth" "$([ "$CODE" = 401 ] && echo true || echo false)" "HTTP $CODE"
-
-          if [ "$FAIL" -ne 0 ]; then
-            sleep 5
-            aws logs filter-log-events --region "$REGION" --log-group-name "$(terraform output -raw log_group)" \
-              --start-time $(( ($(date +%s) - 300) * 1000 )) --filter-pattern '?ERROR ?failed ?Exception' \
-              --query 'events[-3:].message' --output text 2>&1 | tr '\n\t' '  ' | cut -c1-900 \
-              | xargs -0 -I{} echo "::error title=Lambda log::{}"
-            exit 1
-          fi
+          GID=$(terraform output -raw guardrail_id)
+          GVER=$(terraform output -raw guardrail_version)
+          echo "::notice title=Guardrail::id=$GID version=$GVER"
+          bash ../smoke-test.sh "$GID" "$GVER"

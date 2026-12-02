@@ -1,4 +1,4 @@
-# POC 03 – RAG with Bedrock Knowledge Bases and Amazon S3 Vectors
+# POC 02 – RAG with Bedrock Knowledge Bases and Amazon S3 Vectors
 
 Ask questions about a small document set and get answers grounded in it, with citations. The vector store is **Amazon S3 Vectors**, so there is no OpenSearch Serverless collection billing by the hour: the stack costs almost nothing while idle.
 
@@ -41,7 +41,7 @@ The corpus in [`docs/`](docs) is a **fictional** company (Sahyadri Cloud Labs): 
 
 ## Deploy (GitHub Actions)
 
-**Actions → deploy poc-03-rag lite → Run workflow**:
+**Actions → deploy poc-02-rag lite → Run workflow**:
 
 | Action | Does |
 |---|---|
@@ -59,14 +59,14 @@ Bedrock's default `RetrieveAndGenerate` prompt let the model answer "What is the
 Access key for the UI:
 
 ```bash
-aws ssm get-parameter --name /genai-poc03-lite/access-key --with-decryption \
+aws ssm get-parameter --name /genai-poc02-lite/access-key --with-decryption \
   --query Parameter.Value --output text
 ```
 
 ## Deploy locally
 
 ```bash
-cd poc-03-rag/lite
+cd poc-02-rag/lite
 cp backend.hcl.example backend.hcl   # set your state bucket
 terraform init -backend-config=backend.hcl
 terraform apply

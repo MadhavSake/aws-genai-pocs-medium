@@ -15,7 +15,7 @@ Object.assign(process.env, {
 
 const chunk = (file, dept, text, score) => ({
   content: { text },
-  location: { type: "S3", s3Location: { uri: `s3://genai-poc03-lite-docs-111122223333/docs/${dept}/${file}` } },
+  location: { type: "S3", s3Location: { uri: `s3://genai-poc02-lite-docs-111122223333/docs/${dept}/${file}` } },
   metadata: { department: dept, "x-amz-bedrock-kb-source-uri": "ignored" },
   score,
 });
@@ -178,4 +178,4 @@ assert.match(buildContext([LEAVE]), /^<sources>\n<source id="1"/);
 r = await handler(ev("GET", "/nope"));
 assert.equal(r.statusCode, 404);
 
-console.log("poc-03 handler tests passed");
+console.log("poc-02 handler tests passed");

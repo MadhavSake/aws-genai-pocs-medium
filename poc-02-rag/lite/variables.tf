@@ -6,7 +6,7 @@ variable "region" {
 variable "name_prefix" {
   description = "Prefix for every resource in this stack."
   type        = string
-  default     = "genai-poc03-lite"
+  default     = "genai-poc02-lite"
 }
 
 variable "model_id" {

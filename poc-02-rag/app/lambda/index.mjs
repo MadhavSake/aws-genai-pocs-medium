@@ -1,4 +1,4 @@
-// POC 03 – RAG API (Lambda, Node.js 22) over a Bedrock Knowledge Base on S3 Vectors
+// POC 02 – RAG API (Lambda, Node.js 22) over a Bedrock Knowledge Base on S3 Vectors
 //
 // Behind a Lambda function URL (payload v2), shared key in x-poc-key.
 //

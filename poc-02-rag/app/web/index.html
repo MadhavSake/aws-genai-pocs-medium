@@ -129,7 +129,7 @@
     return node;
   }
   function askKey() {
-    const k = prompt("Access key (from SSM /genai-poc03-lite/access-key):", state.key || "");
+    const k = prompt("Access key (from SSM /genai-poc02-lite/access-key):", state.key || "");
     if (k) { state.key = k.trim(); store.set("poc-key", state.key); }
   }
 

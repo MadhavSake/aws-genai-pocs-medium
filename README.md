@@ -9,9 +9,10 @@ Everything here is **pay-per-use**: no clusters, no NAT gateways, no hourly char
 | # | POC | What you learn | AWS services |
 |---|---|---|---|
 | 01 | [Chatbot with the Converse API](poc-01-chat/README.md) | Calling a foundation model, response streaming, conversation memory, token usage | Amazon Bedrock (Nova Micro), Lambda function URL, DynamoDB |
-| 03 | [RAG with Knowledge Bases on S3 Vectors](poc-03-rag/README.md) | Chunking and embeddings, managed vs custom RAG, metadata filters, citations, strict grounding | Bedrock Knowledge Bases, Amazon S3 Vectors, Titan Text Embeddings V2, Nova Micro, Lambda |
+| 02 | [RAG with Knowledge Bases on S3 Vectors](poc-02-rag/README.md) | Chunking and embeddings, managed vs custom RAG, metadata filters, citations, strict grounding | Bedrock Knowledge Bases, Amazon S3 Vectors, Titan Text Embeddings V2, Nova Micro, Lambda |
+| 03 | [Bedrock Guardrails](poc-03-guardrails/README.md) | PII masking incl. Aadhaar/PAN, denied topics, prompt attacks, contextual grounding, tested with ApplyGuardrail | Bedrock Guardrails, ApplyGuardrail API, Nova Micro |
 
-More POCs (agents on Amazon Bedrock AgentCore, Guardrails, document processing) will be added here together with their blog posts.
+More POCs (agents on Amazon Bedrock AgentCore, document processing) will be added here together with their blog posts.
 
 ## Architecture at a glance
 
@@ -21,7 +22,7 @@ GitHub Actions ──OIDC──► IAM deploy role ──Terraform──► AWS 
 POC 01:  Browser ──► Lambda function URL ──► Bedrock Converse (streaming)
                                    └──────► DynamoDB (session memory, TTL)
 
-POC 03:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embeddings ──► S3 Vectors
+POC 02:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embeddings ──► S3 Vectors
          Browser ──► Lambda ──► managed: RetrieveAndGenerate
                              └─► custom:  Retrieve ──► own prompt ──► Converse
 ```
@@ -39,10 +40,13 @@ POC 03:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embe
 ├── poc-01-chat/
 │   ├── app/              # Lambda handler, web UI, local Python CLI, tests
 │   └── lite/             # Terraform root
-├── poc-03-rag/
+├── poc-02-rag/
 │   ├── app/              # ask Lambda (managed / custom / retrieve), UI, tests
 │   ├── docs/             # fictional company policies + metadata sidecars
 │   └── lite/             # Terraform root
+├── poc-03-guardrails/
+│   ├── lite/             # Terraform root: one guardrail + version
+│   └── smoke-test.sh     # 8 ApplyGuardrail / Converse checks
 └── .github/workflows/    # CI, deploy, Bedrock access check, inventory
 ```
 
@@ -65,7 +69,8 @@ No AWS access keys are stored in GitHub. The workflows assume the deploy role wi
 |---|---|---|
 | `ci` | every push and PR | `terraform fmt` + `validate`, Lambda unit tests, shellcheck, cfn-lint, gitleaks secret scan |
 | `deploy poc-01-chat lite` | manual (push to `main` runs `plan` only) | `plan`, `apply` or `destroy`; apply ends with a smoke test |
-| `deploy poc-03-rag lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `ingest` or `destroy`; apply runs an ingestion job and a 7-check RAG smoke test |
+| `deploy poc-02-rag lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `ingest` or `destroy`; apply runs an ingestion job and a 7-check RAG smoke test |
+| `deploy poc-03-guardrails lite` | manual (push to `main` runs `plan` only) | `plan`, `apply` or `destroy`; apply runs an 8-check guardrail smoke test |
 | `bedrock access check` | manual | One tiny Converse call per model/Region to diagnose model access |
 | `inventory` | manual | Lists any `genai-poc*` resources left after a destroy |
 
@@ -74,13 +79,16 @@ No AWS access keys are stored in GitHub. The workflows assume the deploy role wi
 | POC | Per test run (deploy, a few questions, destroy) |
 |---|---|
 | 01 | A few hundred Nova Micro tokens, Lambda and DynamoDB in the free-tier range |
-| 03 | A few thousand Titan embedding tokens, a few dozen vectors in S3 Vectors, 1–2K Nova Micro tokens per answer |
+| 02 | A few thousand Titan embedding tokens, a few dozen vectors in S3 Vectors, 1–2K Nova Micro tokens per answer |
+| 03 | Eight ApplyGuardrail checks and one Nova Micro call: a fraction of a cent |
 
 Destroy what you are not using. A budget alert, if you create one, notifies you; it does not stop spending.
 
 ## Blog posts
 
-- RAG on AWS for almost nothing: Bedrock Knowledge Bases + Amazon S3 Vectors *(link coming)*
+- Part 1: I built a streaming chatbot on Amazon Bedrock for almost zero cost *(link coming)*
+- Part 2: RAG on AWS for almost nothing: Bedrock Knowledge Bases + Amazon S3 Vectors *(link coming)*
+- Part 3: Amazon Bedrock Guardrails in practice *(link coming)*
 
 ## Disclaimer
 

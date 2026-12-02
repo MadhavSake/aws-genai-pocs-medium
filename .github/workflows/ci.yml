@@ -17,7 +17,8 @@ jobs:
       matrix:
         stack:
           - poc-01-chat/lite
-          - poc-03-rag/lite
+          - poc-02-rag/lite
+          - poc-03-guardrails/lite
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -54,18 +55,18 @@ jobs:
           cd "$T" && npm init -y >/dev/null \
             && npm install --silent @aws-sdk/client-bedrock-runtime @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
             && node handler.test.mjs
-      - name: poc-03 lambda syntax
-        run: node --check poc-03-rag/app/lambda/index.mjs
-      - name: poc-03 handler tests
+      - name: poc-02 lambda syntax
+        run: node --check poc-02-rag/app/lambda/index.mjs
+      - name: poc-02 handler tests
         run: |
           T=$(mktemp -d)
-          cp poc-03-rag/app/lambda/index.mjs poc-03-rag/app/web/index.html poc-03-rag/app/test/handler.test.mjs "$T/"
+          cp poc-02-rag/app/lambda/index.mjs poc-02-rag/app/web/index.html poc-02-rag/app/test/handler.test.mjs "$T/"
           cd "$T" && npm init -y >/dev/null \
             && npm install --silent @aws-sdk/client-bedrock-agent-runtime @aws-sdk/client-bedrock-runtime \
             && node handler.test.mjs
-      - name: poc-03 metadata sidecars are valid JSON
+      - name: poc-02 metadata sidecars are valid JSON
         run: |
-          for f in $(find poc-03-rag/docs -name '*.metadata.json'); do
+          for f in $(find poc-02-rag/docs -name '*.metadata.json'); do
             jq -e '.metadataAttributes | type == "object"' "$f" >/dev/null || { echo "::error file=$f::invalid metadata sidecar"; exit 1; }
             [ -f "${f%.metadata.json}" ] || { echo "::error file=$f::sidecar has no matching document"; exit 1; }
           done

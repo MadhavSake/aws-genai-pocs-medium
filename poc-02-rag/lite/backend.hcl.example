@@ -1,7 +1,7 @@
 # Only for local runs (CI passes these values itself). Copy to backend.hcl (git-ignored).
 # The bucket name is printed by bootstrap/bootstrap.sh.
 bucket       = "genai-pocs-tfstate-<account-id>"
-key          = "poc-03-rag/lite/terraform.tfstate"
+key          = "poc-02-rag/lite/terraform.tfstate"
 region       = "ap-south-1"
 encrypt      = true
 use_lockfile = true

@@ -75,7 +75,7 @@ jobs:
           report "IAM roles (POC 10+)" "$(aws iam list-roles --query "Roles[?starts_with(RoleName,'$Q')].RoleName" --output text | tr '\t' '\n')"
           # The deploy role cannot list all buckets, so probe the names the POCs use.
           ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-          report "S3 buckets" "$(for b in genai-poc03-lite-docs-$ACCOUNT genai-poc04-lite-docs-$ACCOUNT genai-poc04-lite-agent-code-$ACCOUNT genai-poc07-lite-docs-$ACCOUNT; do aws s3api head-bucket --bucket "$b" >/dev/null 2>&1 && echo "$b"; done || true)"
+          report "S3 buckets" "$(for b in genai-poc02-lite-docs-$ACCOUNT genai-poc04-lite-docs-$ACCOUNT genai-poc04-lite-agent-code-$ACCOUNT genai-poc07-lite-docs-$ACCOUNT; do aws s3api head-bucket --bucket "$b" >/dev/null 2>&1 && echo "$b"; done || true)"
           report "IAM roles" "$(aws iam list-roles --query "Roles[?starts_with(RoleName,'$P')].RoleName" --output text | tr '\t' '\n')"
           report "KMS keys pending deletion" "$(for k in $(aws kms list-keys --query 'Keys[].KeyId' --output text); do aws kms describe-key --key-id $k --query "KeyMetadata.[KeyState,Description]" --output text 2>/dev/null; done | grep PendingDeletion | grep $P || true)"
           if [ "$TOTAL" -eq 0 ]; then
