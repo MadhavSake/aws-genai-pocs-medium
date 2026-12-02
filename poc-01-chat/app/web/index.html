@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bedrock Chat POC</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --text: #1f1e1b; --muted: #6b6a64;
+    --border: #e2e0d8; --accent: #0f6e56; --accent-text: #ffffff;
+    --user: #e1f5ee; --user-text: #04342c; --error: #a32d2d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b19; --panel: #242422; --text: #ecebe6; --muted: #a3a29b;
+      --border: #3a3936; --accent: #5dcaa5; --accent-text: #04342c;
+      --user: #085041; --user-text: #e1f5ee; --error: #f09595;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; justify-content: center; min-height: 100vh;
+  }
+  main { width: 100%; max-width: 760px; display: flex; flex-direction: column; height: 100vh; padding: 0 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  header small { color: var(--muted); font-size: 13px; }
+  button {
+    font: inherit; font-size: 14px; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+  .user { align-self: flex-end; background: var(--user); color: var(--user-text); }
+  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+  .meta { align-self: flex-start; font-size: 12px; color: var(--muted); margin-top: -6px; }
+  .err { color: var(--error); }
+  form { display: flex; gap: 8px; padding: 12px 0 16px; border-top: 1px solid var(--border); }
+  textarea {
+    flex: 1; resize: none; font: inherit; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text); min-height: 46px; max-height: 160px;
+  }
+  .empty { color: var(--muted); text-align: center; margin: auto; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Bedrock Chat POC</h1>
+      <small id="status">Converse API · streaming · DynamoDB memory</small>
+    </div>
+    <div>
+      <button id="new-chat" type="button">New chat</button>
+      <button id="change-key" type="button">Access key</button>
+    </div>
+  </header>
+  <div id="log" aria-live="polite"><p class="empty" id="empty">Ask anything to start.</p></div>
+  <form id="form">
+    <textarea id="input" rows="1" maxlength="2000" placeholder="Type a message… (Enter to send, Shift+Enter for a new line)" required></textarea>
+    <button class="primary" id="send" type="submit">Send</button>
+  </form>
+</main>
+<script>
+  const store = {
+    get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
+  };
+  const state = {
+    key: store.get("poc-key"),
+    sessionId: store.get("poc-session") || newSession(),
+    totalIn: 0,
+    totalOut: 0,
+  };
+
+  const log = document.getElementById("log");
+  const form = document.getElementById("form");
+  const input = document.getElementById("input");
+  const send = document.getElementById("send");
+
+  function newSession() {
+    const id = crypto.randomUUID();
+    store.set("poc-session", id);
+    return id;
+  }
+
+  function askKey() {
+    const k = prompt("Access key (terraform output -raw access_key):", state.key || "");
+    if (k !== null) { state.key = k.trim(); store.set("poc-key", state.key); }
+  }
+
+  function add(cls, text) {
+    document.getElementById("empty")?.remove();
+    const el = document.createElement("div");
+    el.className = cls;
+    el.textContent = text; // textContent, never innerHTML: model output is untrusted
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function chat(message) {
+    const body = JSON.stringify({ sessionId: state.sessionId, message });
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-poc-key": state.key || "",
+        // CloudFront OAC signs requests to the Lambda URL; for POST it needs the payload hash.
+        "x-amz-content-sha256": await sha256Hex(body),
+      },
+      body,
+    });
+
+    if (!res.ok) {
+      let detail = res.statusText;
+      try { detail = (await res.json()).error || detail; } catch {}
+      if (res.status === 401) detail += " — click “Access key”";
+      throw new Error(`${res.status}: ${detail}`);
+    }
+
+    const bot = add("msg bot", "");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, nl).trim();
+        buffer = buffer.slice(nl + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "delta") {
+          bot.textContent += ev.text;
+          log.scrollTop = log.scrollHeight;
+        } else if (ev.type === "done") {
+          state.totalIn += ev.usage.inputTokens;
+          state.totalOut += ev.usage.outputTokens;
+          add("meta", `tokens in ${ev.usage.inputTokens} · out ${ev.usage.outputTokens} · session in ${state.totalIn} · out ${state.totalOut}`);
+        } else if (ev.type === "error") {
+          add("meta err", ev.message);
+        }
+      }
+    }
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const message = input.value.trim();
+    if (!message) return;
+    if (!state.key) askKey();
+    input.value = "";
+    send.disabled = true;
+    add("msg user", message);
+    try {
+      await chat(message);
+    } catch (err) {
+      add("meta err", err.message);
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+
+  document.getElementById("new-chat").addEventListener("click", () => {
+    state.sessionId = newSession();
+    state.totalIn = state.totalOut = 0;
+    log.innerHTML = '<p class="empty" id="empty">New chat started.</p>';
+  });
+  document.getElementById("change-key").addEventListener("click", askKey);
+</script>
+</body>
+</html>

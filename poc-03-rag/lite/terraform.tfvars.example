@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (git-ignored) to override defaults for local runs.
+# region               = "ap-south-1"
+# model_id             = "apac.amazon.nova-micro-v1:0"
+# foundation_model_id  = "amazon.nova-micro-v1:0"
+# embedding_model_id   = "amazon.titan-embed-text-v2:0"
+# embedding_dimensions = 1024
+# chunk_max_tokens     = 300
+# number_of_results    = 5

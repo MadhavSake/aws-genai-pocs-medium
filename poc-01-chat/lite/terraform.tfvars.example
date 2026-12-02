@@ -1,0 +1,6 @@
+# Optional overrides. Copy to terraform.tfvars (git-ignored) if you need them.
+# region      = "ap-south-1"
+# model_id            = "apac.amazon.nova-micro-v1:0"
+# foundation_model_id = "amazon.nova-micro-v1:0"
+# max_tokens  = 512
+# max_turns   = 10

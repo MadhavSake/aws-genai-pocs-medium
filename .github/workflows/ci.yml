@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: terraform fmt + validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack:
+          - poc-01-chat/lite
+          - poc-03-rag/lite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.10"
+      - name: fmt
+        run: terraform fmt -check -recursive
+      - name: init (no backend)
+        working-directory: ${{ matrix.stack }}
+        run: terraform init -backend=false -input=false
+      - name: validate
+        working-directory: ${{ matrix.stack }}
+        run: terraform validate
+
+  app:
+    name: app syntax checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: lambda syntax
+        run: node --check poc-01-chat/app/lambda/index.mjs
+      - name: lambda handler tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-01-chat/app/lambda/index.mjs "$T/"
+          cp poc-01-chat/app/web/prod.html "$T/index.html"
+          cp poc-01-chat/app/test/handler.test.mjs "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-bedrock-runtime @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
+            && node handler.test.mjs
+      - name: poc-03 lambda syntax
+        run: node --check poc-03-rag/app/lambda/index.mjs
+      - name: poc-03 handler tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-03-rag/app/lambda/index.mjs poc-03-rag/app/web/index.html poc-03-rag/app/test/handler.test.mjs "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-bedrock-agent-runtime @aws-sdk/client-bedrock-runtime \
+            && node handler.test.mjs
+      - name: poc-03 metadata sidecars are valid JSON
+        run: |
+          for f in $(find poc-03-rag/docs -name '*.metadata.json'); do
+            jq -e '.metadataAttributes | type == "object"' "$f" >/dev/null || { echo "::error file=$f::invalid metadata sidecar"; exit 1; }
+            [ -f "${f%.metadata.json}" ] || { echo "::error file=$f::sidecar has no matching document"; exit 1; }
+          done
+      - name: cli syntax
+        run: python -m py_compile poc-01-chat/app/cli/chat.py
+      - name: shellcheck
+        run: shellcheck bootstrap/bootstrap.sh
+      - name: cfn-lint
+        run: pip install -q cfn-lint && cfn-lint --regions ap-south-1 -- bootstrap/bootstrap-cfn.yaml
+
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

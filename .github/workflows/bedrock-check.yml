@@ -1,0 +1,102 @@
+name: bedrock access check
+
+# Manual diagnostic: sends one tiny Converse request to a few model/Region
+# combinations and reports each result as an annotation. Costs fractions of a cent.
+
+on:
+  workflow_dispatch:
+    inputs:
+      extended:
+        description: "Also probe other Regions / models and list non-zero Bedrock quotas"
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-bedrock-check-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Converse probes
+        run: |
+          probe() { # region model
+            OUT=$(aws bedrock-runtime converse --region "$1" --model-id "$2" \
+              --messages '[{"role":"user","content":[{"text":"Say OK"}]}]' \
+              --inference-config '{"maxTokens":5}' \
+              --query 'output.message.content[0].text' --output text 2>&1 | tr '\n' ' ' | cut -c1-300)
+            echo "::notice title=$1 / $2::$OUT"
+          }
+          probe ap-south-1 apac.amazon.nova-micro-v1:0
+          probe ap-south-1 apac.amazon.nova-lite-v1:0
+          probe us-east-1  us.amazon.nova-micro-v1:0
+          probe us-east-1  amazon.nova-micro-v1:0
+
+      # Extra probes. Converse only needs bedrock:InvokeModel, which the deploy role
+      # may call in any Region; other Bedrock APIs stay limited to the two allowed Regions.
+      - name: Converse probes (other Regions / models)
+        if: inputs.extended
+        run: |
+          probe() { # region model
+            OUT=$(aws bedrock-runtime converse --region "$1" --model-id "$2" \
+              --messages '[{"role":"user","content":[{"text":"Say OK"}]}]' \
+              --inference-config '{"maxTokens":5}' \
+              --query 'output.message.content[0].text' --output text 2>&1 | tr '\n' ' ' | cut -c1-300)
+            echo "::notice title=$1 / $2::$OUT"
+          }
+          probe ap-south-1     amazon.nova-micro-v1:0
+          probe ap-south-1     apac.anthropic.claude-3-haiku-20240307-v1:0
+          probe ap-south-1     global.anthropic.claude-haiku-4-5-20251001-v1:0
+          probe ap-south-1     global.amazon.nova-2-lite-v1:0
+          probe ap-southeast-1 apac.amazon.nova-micro-v1:0
+          probe ap-southeast-1 apac.amazon.nova-lite-v1:0
+          probe us-east-1      us.amazon.nova-lite-v1:0
+          probe us-east-1      us.anthropic.claude-haiku-4-5-20251001-v1:0
+          probe us-west-2      us.amazon.nova-micro-v1:0
+          probe us-west-2      us.amazon.nova-lite-v1:0
+          probe us-west-2      amazon.nova-micro-v1:0
+          probe us-west-2      openai.gpt-oss-20b-1:0
+          probe us-west-2      meta.llama3-8b-instruct-v1:0
+
+      - name: Non-zero Bedrock quotas (allowed Regions)
+        if: inputs.extended
+        run: |
+          for R in ap-south-1 us-east-1; do
+            N=$(aws service-quotas list-service-quotas --region "$R" --service-code bedrock \
+                --query 'length(Quotas[?Value > `0` && (contains(QuotaName,`tokens per minute`) || contains(QuotaName,`requests per minute`))])' \
+                --output text 2>&1 | tail -1)
+            L=$(aws service-quotas list-service-quotas --region "$R" --service-code bedrock \
+                --query 'Quotas[?Value > `0` && contains(QuotaName,`tokens per minute`)].[QuotaName,Value]' \
+                --output text 2>&1 | tr '\t' ' ' | tr '\n' ';' | cut -c1-900)
+            echo "::notice title=Non-zero RPM/TPM quotas ($R): $N::$L"
+          done
+
+      - name: Account-level Bedrock info
+        run: |
+          echo "::notice title=Nova profiles in ap-south-1::$(aws bedrock list-inference-profiles --region ap-south-1 \
+            --query "inferenceProfileSummaries[?contains(inferenceProfileId,'nova-micro')].[inferenceProfileId,status]" --output text | tr '\n\t' '  ')"
+          echo "::notice title=Nova Micro availability (ap-south-1)::$(aws bedrock get-foundation-model-availability --region ap-south-1 \
+            --model-id amazon.nova-micro-v1:0 --output json 2>&1 | tr -d '\n ' | cut -c1-600)"
+
+      - name: AgentCore quotas and access
+        run: |
+          R=${{ vars.AWS_REGION || 'ap-south-1' }}
+          # Applied quota values for this account (falls back to AWS defaults when not overridden).
+          Q=$(aws service-quotas list-service-quotas --region "$R" --service-code bedrock-agentcore \
+              --query 'Quotas[?contains(QuotaName,`gent`) || contains(QuotaName,`emor`) || contains(QuotaName,`ateway`)].[QuotaName,Value,Adjustable]' \
+              --output text 2>&1 | tr '\t' ' ' | tr '\n' ';' | cut -c1-900)
+          echo "::notice title=AgentCore quotas ($R)::$Q"
+          D=$(aws service-quotas list-aws-default-service-quotas --region "$R" --service-code bedrock-agentcore \
+              --query 'Quotas[?contains(QuotaName,`gent`) || contains(QuotaName,`emor`)].[QuotaName,Value]' \
+              --output text 2>&1 | tr '\t' ' ' | tr '\n' ';' | cut -c1-900)
+          echo "::notice title=AgentCore default quotas ($R)::$D"
+          echo "::notice title=AgentCore runtimes ($R)::$(aws bedrock-agentcore-control list-agent-runtimes --region "$R" --query 'length(agentRuntimes)' --output text 2>&1 | tail -1)"
+          echo "::notice title=AgentCore memories ($R)::$(aws bedrock-agentcore-control list-memories --region "$R" --query 'length(memories)' --output text 2>&1 | tail -1)"

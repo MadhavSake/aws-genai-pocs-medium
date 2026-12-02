@@ -1,0 +1,87 @@
+# aws-genai-pocs-medium
+
+Hands-on generative AI on AWS, built for a Medium blog series and for team knowledge-transfer sessions. Each POC is small, deploys with Terraform from GitHub Actions, runs a smoke test, and is destroyed again the same day.
+
+Everything here is **pay-per-use**: no clusters, no NAT gateways, no hourly charges while idle. A full deploy → test → destroy run costs cents.
+
+## POCs in this repository
+
+| # | POC | What you learn | AWS services |
+|---|---|---|---|
+| 01 | [Chatbot with the Converse API](poc-01-chat/README.md) | Calling a foundation model, response streaming, conversation memory, token usage | Amazon Bedrock (Nova Micro), Lambda function URL, DynamoDB |
+| 03 | [RAG with Knowledge Bases on S3 Vectors](poc-03-rag/README.md) | Chunking and embeddings, managed vs custom RAG, metadata filters, citations, strict grounding | Bedrock Knowledge Bases, Amazon S3 Vectors, Titan Text Embeddings V2, Nova Micro, Lambda |
+
+More POCs (agents on Amazon Bedrock AgentCore, Guardrails, document processing) will be added here together with their blog posts.
+
+## Architecture at a glance
+
+```
+GitHub Actions ──OIDC──► IAM deploy role ──Terraform──► AWS (ap-south-1)
+
+POC 01:  Browser ──► Lambda function URL ──► Bedrock Converse (streaming)
+                                   └──────► DynamoDB (session memory, TTL)
+
+POC 03:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embeddings ──► S3 Vectors
+         Browser ──► Lambda ──► managed: RetrieveAndGenerate
+                             └─► custom:  Retrieve ──► own prompt ──► Converse
+```
+
+## Repository layout
+
+```
+.
+├── bootstrap/            # one-time setup: Terraform state bucket, GitHub OIDC deploy role, optional budget
+├── modules/              # reusable Terraform modules
+│   ├── chat-backend/     # Lambda (Node.js, response streaming) + IAM + function URL
+│   ├── chat-frontend/    # optional private S3 + CloudFront
+│   ├── knowledge-base/   # Bedrock Knowledge Base on S3 Vectors + docs bucket + data source
+│   └── session-store/    # DynamoDB on-demand table with TTL
+├── poc-01-chat/
+│   ├── app/              # Lambda handler, web UI, local Python CLI, tests
+│   └── lite/             # Terraform root
+├── poc-03-rag/
+│   ├── app/              # ask Lambda (managed / custom / retrieve), UI, tests
+│   ├── docs/             # fictional company policies + metadata sidecars
+│   └── lite/             # Terraform root
+└── .github/workflows/    # CI, deploy, Bedrock access check, inventory
+```
+
+## Getting started
+
+**Prerequisites:** an AWS account where you can create IAM roles and a CloudFormation stack, and Bedrock model access in `ap-south-1` for Amazon Nova Micro and Titan Text Embeddings V2.
+
+1. **Fork** this repository.
+2. **Bootstrap once per AWS account** (CloudShell or the CloudFormation console): see [`bootstrap/`](bootstrap/README.md). Set the GitHub owner/repo IDs to your fork, otherwise the deploy role trusts only this repository.
+3. Add the three stack outputs as **repository variables** (Settings → Secrets and variables → Actions → *Variables*): `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET`, `AWS_REGION`.
+4. Run **Actions → bedrock access check** to confirm model access.
+5. Run **Actions → deploy poc-01-chat lite → apply**. The run ends with a smoke test and prints the app URL. The access key is in SSM Parameter Store (see the POC README).
+6. When you are done: **destroy**, then **Actions → inventory** to confirm nothing is left.
+
+No AWS access keys are stored in GitHub. The workflows assume the deploy role with OIDC, and the role trusts only the `main` branch of one repository.
+
+## Workflows
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `ci` | every push and PR | `terraform fmt` + `validate`, Lambda unit tests, shellcheck, cfn-lint, gitleaks secret scan |
+| `deploy poc-01-chat lite` | manual (push to `main` runs `plan` only) | `plan`, `apply` or `destroy`; apply ends with a smoke test |
+| `deploy poc-03-rag lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `ingest` or `destroy`; apply runs an ingestion job and a 7-check RAG smoke test |
+| `bedrock access check` | manual | One tiny Converse call per model/Region to diagnose model access |
+| `inventory` | manual | Lists any `genai-poc*` resources left after a destroy |
+
+## Cost
+
+| POC | Per test run (deploy, a few questions, destroy) |
+|---|---|
+| 01 | A few hundred Nova Micro tokens, Lambda and DynamoDB in the free-tier range |
+| 03 | A few thousand Titan embedding tokens, a few dozen vectors in S3 Vectors, 1–2K Nova Micro tokens per answer |
+
+Destroy what you are not using. A budget alert, if you create one, notifies you; it does not stop spending.
+
+## Blog posts
+
+- RAG on AWS for almost nothing: Bedrock Knowledge Bases + Amazon S3 Vectors *(link coming)*
+
+## Disclaimer
+
+These are learning POCs, not production systems. The `docs/` content describes a fictional company. Review IAM permissions and security settings before using any of this in a real account.

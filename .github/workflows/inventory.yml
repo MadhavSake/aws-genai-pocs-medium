@@ -1,0 +1,85 @@
+name: inventory
+
+# Manual check: lists POC resources (names starting with genai-poc0) that still
+# exist in the deploy Regions, so you can confirm a destroy left nothing behind.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-inventory-${{ github.run_id }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: List POC resources
+        run: |
+          P=genai-poc0
+          TOTAL=0
+          report() { # title, newline-separated items
+            local items; items=$(echo "$2" | grep -v '^\s*$' | grep -v '^None$' || true)
+            local n; n=$(echo -n "$items" | grep -c . || true)
+            TOTAL=$((TOTAL + n))
+            if [ "$n" -gt 0 ]; then
+              echo "::warning title=$1 ($n)::$(echo "$items" | tr '\n' ' ')"
+            else
+              echo "$1: none"
+            fi
+          }
+          for R in ap-south-1 us-east-1; do
+            report "$R Lambda functions" "$(aws lambda list-functions --region $R --query "Functions[?starts_with(FunctionName,'$P')].FunctionName" --output text | tr '\t' '\n')"
+            report "$R DynamoDB tables" "$(aws dynamodb list-tables --region $R --query "TableNames[?starts_with(@,'$P')]" --output text | tr '\t' '\n')"
+            report "$R API Gateway REST APIs" "$(aws apigateway get-rest-apis --region $R --query "items[?starts_with(name,'$P')].name" --output text | tr '\t' '\n')"
+            report "$R Cognito user pools" "$(aws cognito-idp list-user-pools --region $R --max-results 60 --query "UserPools[?starts_with(Name,'$P')].Name" --output text | tr '\t' '\n')"
+            report "$R WAF web ACLs" "$(aws wafv2 list-web-acls --region $R --scope REGIONAL --query "WebACLs[?starts_with(Name,'$P')].Name" --output text | tr '\t' '\n')"
+            report "$R Bedrock guardrails" "$(aws bedrock list-guardrails --region $R --query "guardrails[?starts_with(name,'$P')].name" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R KMS aliases" "$(aws kms list-aliases --region $R --query "Aliases[?starts_with(AliasName,'alias/$P')].AliasName" --output text | tr '\t' '\n')"
+            report "$R log groups" "$(aws logs describe-log-groups --region $R --query "logGroups[?contains(logGroupName,'$P')].logGroupName" --output text | tr '\t' '\n')"
+            report "$R dashboards" "$(aws cloudwatch list-dashboards --region $R --dashboard-name-prefix $P --query 'DashboardEntries[].DashboardName' --output text | tr '\t' '\n')"
+            report "$R alarms" "$(aws cloudwatch describe-alarms --region $R --alarm-name-prefix $P --query 'MetricAlarms[].AlarmName' --output text | tr '\t' '\n')"
+            report "$R Bedrock knowledge bases" "$(aws bedrock-agent list-knowledge-bases --region $R --query "knowledgeBaseSummaries[?starts_with(name,'$P')].name" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R Bedrock agents" "$(aws bedrock-agent list-agents --region $R --query "agentSummaries[?starts_with(agentName,'$P')].agentName" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R AgentCore runtimes" "$(aws bedrock-agentcore-control list-agent-runtimes --region $R --query "agentRuntimes[?starts_with(agentRuntimeName,'genai_poc0')].agentRuntimeName" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R AgentCore gateways" "$(aws bedrock-agentcore-control list-gateways --region $R --query "items[?starts_with(name,'$P')].name" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R AgentCore memories" "$(aws bedrock-agentcore-control list-memories --region $R --query "memories[?starts_with(id,'genai_poc0')].id" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R AgentCore runtime log groups" "$(aws logs describe-log-groups --region $R --log-group-name-prefix /aws/bedrock-agentcore/runtimes/genai_poc0 --query 'logGroups[].logGroupName' --output text | tr '\t' '\n')"
+            report "$R EC2 instances (workloads)" "$(aws ec2 describe-instances --region $R --filters "Name=tag:Workload,Values=$P*" "Name=instance-state-name,Values=pending,running,stopping,stopped" --query 'Reservations[].Instances[].InstanceId' --output text | tr '\t' '\n')"
+            report "$R Auto Scaling groups" "$(aws autoscaling describe-auto-scaling-groups --region $R --query "AutoScalingGroups[?starts_with(AutoScalingGroupName,'$P')].AutoScalingGroupName" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R launch templates" "$(aws ec2 describe-launch-templates --region $R --query "LaunchTemplates[?starts_with(LaunchTemplateName,'$P')].LaunchTemplateName" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R security groups" "$(aws ec2 describe-security-groups --region $R --query "SecurityGroups[?starts_with(GroupName,'$P')].GroupName" --output text | tr '\t' '\n')"
+            report "$R secrets" "$(aws secretsmanager list-secrets --region $R --query "SecretList[?starts_with(Name,'$P')].Name" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R S3 vector buckets" "$(aws s3vectors list-vector-buckets --region $R --prefix $P --query 'vectorBuckets[].vectorBucketName' --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R Step Functions state machines" "$(aws stepfunctions list-state-machines --region $R --query "stateMachines[?starts_with(name,'$P')].name" --output text | tr '\t' '\n')"
+            report "$R SSM parameters" "$(aws ssm describe-parameters --region $R --query "Parameters[?starts_with(Name,'/$P')].Name" --output text | tr '\t' '\n')"
+          done
+          # POC 10+ (EKS, genai-poc1*): cluster, network, load balancers left by the controller.
+          Q=genai-poc1
+          for R in ap-south-1 us-east-1; do
+            report "$R EKS clusters" "$(aws eks list-clusters --region $R --query "clusters[?starts_with(@,'$Q')]" --output text | tr '\t' '\n')"
+            report "$R ECR repositories" "$(aws ecr describe-repositories --region $R --query "repositories[?starts_with(repositoryName,'$Q')].repositoryName" --output text 2>/dev/null | tr '\t' '\n')"
+            report "$R DynamoDB tables (POC 10+)" "$(aws dynamodb list-tables --region $R --query "TableNames[?starts_with(@,'$Q')]" --output text | tr '\t' '\n')"
+            report "$R VPCs (POC 10+)" "$(aws ec2 describe-vpcs --region $R --filters "Name=tag:Name,Values=$Q*" --query 'Vpcs[].VpcId' --output text | tr '\t' '\n')"
+            report "$R EC2 instances (EKS nodes)" "$(aws ec2 describe-instances --region $R --filters "Name=tag:eks:cluster-name,Values=$Q*" "Name=instance-state-name,Values=pending,running,stopping,stopped" --query 'Reservations[].Instances[].InstanceId' --output text | tr '\t' '\n')"
+            report "$R load balancers (EKS controller)" "$(for arn in $(aws elbv2 describe-load-balancers --region $R --query 'LoadBalancers[].LoadBalancerArn' --output text 2>/dev/null); do aws elbv2 describe-tags --region $R --resource-arns "$arn" --query "TagDescriptions[0].Tags[?Key=='elbv2.k8s.aws/cluster'].Value" --output text | grep -q "^$Q" && echo "$arn"; done || true)"
+            report "$R SSM parameters (POC 10+)" "$(aws ssm describe-parameters --region $R --query "Parameters[?starts_with(Name,'/$Q')].Name" --output text | tr '\t' '\n')"
+          done
+          report "IAM roles (POC 10+)" "$(aws iam list-roles --query "Roles[?starts_with(RoleName,'$Q')].RoleName" --output text | tr '\t' '\n')"
+          # The deploy role cannot list all buckets, so probe the names the POCs use.
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          report "S3 buckets" "$(for b in genai-poc03-lite-docs-$ACCOUNT genai-poc04-lite-docs-$ACCOUNT genai-poc04-lite-agent-code-$ACCOUNT genai-poc07-lite-docs-$ACCOUNT; do aws s3api head-bucket --bucket "$b" >/dev/null 2>&1 && echo "$b"; done || true)"
+          report "IAM roles" "$(aws iam list-roles --query "Roles[?starts_with(RoleName,'$P')].RoleName" --output text | tr '\t' '\n')"
+          report "KMS keys pending deletion" "$(for k in $(aws kms list-keys --query 'Keys[].KeyId' --output text); do aws kms describe-key --key-id $k --query "KeyMetadata.[KeyState,Description]" --output text 2>/dev/null; done | grep PendingDeletion | grep $P || true)"
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "::notice title=Inventory::No genai-poc0* / genai-poc1* resources found. Only the bootstrap stack (state bucket, deploy role, OIDC provider, budget) remains."
+          else
+            echo "::notice title=Inventory::$TOTAL genai-poc0* / genai-poc1* resources still exist (see warnings)."
+          fi
