@@ -1,0 +1,9 @@
+{
+  "name": "genai-poc04-chat",
+  "private": true,
+  "description": "POC 04 chat API. Only the AgentCore client is bundled; DynamoDB clients come from the Lambda runtime.",
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-agentcore": "3.1152.0"
+  }
+}

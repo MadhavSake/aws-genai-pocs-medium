@@ -11,6 +11,7 @@ Everything here is **pay-per-use**: no clusters, no NAT gateways, no hourly char
 | 01 | [Chatbot with the Converse API](poc-01-chat/README.md) | Calling a foundation model, response streaming, conversation memory, token usage | Amazon Bedrock (Nova Micro), Lambda function URL, DynamoDB |
 | 02 | [RAG with Knowledge Bases on S3 Vectors](poc-02-rag/README.md) | Chunking and embeddings, managed vs custom RAG, metadata filters, citations, strict grounding | Bedrock Knowledge Bases, Amazon S3 Vectors, Titan Text Embeddings V2, Nova Micro, Lambda |
 | 03 | [Bedrock Guardrails](poc-03-guardrails/README.md) | PII masking incl. Aadhaar/PAN, denied topics, prompt attacks, contextual grounding, tested with ApplyGuardrail | Bedrock Guardrails, ApplyGuardrail API, Nova Micro |
+| 04 | [HR agent on AgentCore](poc-04-agent/README.md) | Tool use through MCP, hooks that pin identity, check-before-write, human confirmation via interrupts, scripted-model unit tests | Bedrock AgentCore Runtime, Gateway and Memory, Strands Agents, Nova Lite, Lambda, DynamoDB |
 
 More POCs (agents on Amazon Bedrock AgentCore, document processing) will be added here together with their blog posts.
 
@@ -47,6 +48,11 @@ POC 02:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embe
 ├── poc-03-guardrails/
 │   ├── lite/             # Terraform root: one guardrail + version
 │   └── smoke-test.sh     # 8 ApplyGuardrail / Converse checks
+├── poc-04-agent/
+│   ├── agent/            # Strands agent for AgentCore Runtime, hooks, tests
+│   ├── app/              # chat Lambda, HR tools Lambda, web UI
+│   ├── lite/             # Terraform root
+│   └── scripts/          # smoke test
 └── .github/workflows/    # CI, deploy, Bedrock access check, inventory
 ```
 
@@ -71,6 +77,7 @@ No AWS access keys are stored in GitHub. The workflows assume the deploy role wi
 | `deploy poc-01-chat lite` | manual (push to `main` runs `plan` only) | `plan`, `apply` or `destroy`; apply ends with a smoke test |
 | `deploy poc-02-rag lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `ingest` or `destroy`; apply runs an ingestion job and a 7-check RAG smoke test |
 | `deploy poc-03-guardrails lite` | manual (push to `main` runs `plan` only) | `plan`, `apply` or `destroy`; apply runs an 8-check guardrail smoke test |
+| `deploy poc-04-agent lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `ingest`, `test` or `destroy`; apply ends with a 12-check agent smoke test |
 | `bedrock access check` | manual | One tiny Converse call per model/Region to diagnose model access |
 | `inventory` | manual | Lists any `genai-poc*` resources left after a destroy |
 

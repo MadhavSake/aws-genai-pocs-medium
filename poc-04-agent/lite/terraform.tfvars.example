@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (git-ignored) to override defaults for local runs.
+# region                       = "ap-south-1"
+# agent_model_id               = "apac.amazon.nova-lite-v1:0"
+# agent_foundation_model_id    = "amazon.nova-lite-v1:0"
+# embedding_model_id           = "amazon.titan-embed-text-v2:0"
+# runtime_idle_timeout_seconds = 900

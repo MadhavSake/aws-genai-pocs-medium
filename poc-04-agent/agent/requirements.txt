@@ -1,0 +1,4 @@
+# Installed for linux/arm64 into the deployment zip by scripts/build-agent.sh.
+strands-agents==1.61.1
+bedrock-agentcore==1.24.1
+mcp-proxy-for-aws==1.7.0
