@@ -27,7 +27,7 @@ provider "aws" {
   default_tags {
     tags = {
       Project   = "aws-genai-pocs"
-      POC       = "poc-07-docs"
+      POC       = "poc-05-docs"
       Stack     = "lite"
       ManagedBy = "terraform"
     }

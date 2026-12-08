@@ -61,7 +61,7 @@
 </head>
 <body>
 <header>
-  <h1>Document Check <span>· POC 07 · Textract + Comprehend</span></h1>
+  <h1>Document Check <span>· POC 05 · Textract + Comprehend</span></h1>
   <span class="muted" id="status"></span>
 </header>
 <main>
@@ -69,7 +69,7 @@
     <div class="notice">Use fictional sample documents only. Raw uploads are kept for 1 day, extracted results for 7 days.</div>
     <h2>Access</h2>
     <label for="key">Access key</label>
-    <input id="key" type="password" autocomplete="off" placeholder="from SSM /genai-poc07-lite/access-key">
+    <input id="key" type="password" autocomplete="off" placeholder="from SSM /genai-poc05-lite/access-key">
     <div class="row"><button class="ghost" id="saveKey">Save key</button></div>
 
     <h2 style="margin-top:22px">Upload</h2>
@@ -104,8 +104,8 @@
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = {
-  get() { try { return localStorage.getItem("poc07-key") || ""; } catch { return ""; } },
-  set(v) { try { localStorage.setItem("poc07-key", v); } catch {} },
+  get() { try { return localStorage.getItem("poc05-key") || ""; } catch { return ""; } },
+  set(v) { try { localStorage.setItem("poc05-key", v); } catch {} },
 };
 let key = store.get();
 let selected = null;
@@ -136,7 +136,7 @@ async function loadDocs() {
         <td class="muted">${esc(when(d.created_at))}</td>
       </tr>`).join("");
     const waiting = pending ? `<tr><td colspan="5">${badge("pending")} <span class="muted">${pending} upload(s) processing…</span></td></tr>` : "";
-    $("docs").innerHTML = waiting + (rows || `<tr><td colspan="5" class="empty">No documents yet. Upload a sample from poc-07-docs/samples/.</td></tr>`);
+    $("docs").innerHTML = waiting + (rows || `<tr><td colspan="5" class="empty">No documents yet. Upload a sample from poc-05-docs/samples/.</td></tr>`);
     document.querySelectorAll("tr.doc").forEach((tr) => tr.addEventListener("click", () => showDoc(tr.dataset.id)));
     return documents;
   } catch (e) {

@@ -1,4 +1,4 @@
-name: deploy poc-07-docs lite
+name: deploy poc-05-docs lite
 
 # - Push to main touching this POC -> plan only (no changes).
 # - Actions tab -> "Run workflow":
@@ -13,8 +13,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "poc-07-docs/**"
-      - ".github/workflows/deploy-poc-07-lite.yml"
+      - "poc-05-docs/**"
+      - ".github/workflows/deploy-poc-05-lite.yml"
   workflow_dispatch:
     inputs:
       action:
@@ -28,13 +28,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: poc-07-docs-lite
+  group: poc-05-docs-lite
   cancel-in-progress: false
 
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  STATE_KEY: poc-07-docs/lite/terraform.tfstate
+  STATE_KEY: poc-05-docs/lite/terraform.tfstate
   ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'plan' }}
   REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
 
@@ -45,7 +45,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     defaults:
       run:
-        working-directory: poc-07-docs/lite
+        working-directory: poc-05-docs/lite
     steps:
       - uses: actions/checkout@v4
 
@@ -67,7 +67,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          role-session-name: gha-poc07-lite-${{ github.run_id }}
+          role-session-name: gha-poc05-lite-${{ github.run_id }}
           aws-region: ${{ env.REGION }}
 
       - uses: hashicorp/setup-terraform@v3
@@ -205,7 +205,7 @@ jobs:
 
           if [ "$FAIL" -ne 0 ]; then
             for g in start extract validate mask; do
-              aws logs filter-log-events --region "$REGION" --log-group-name "/aws/lambda/genai-poc07-lite-$g" \
+              aws logs filter-log-events --region "$REGION" --log-group-name "/aws/lambda/genai-poc05-lite-$g" \
                 --start-time $(( ($(date +%s) - 600) * 1000 )) --filter-pattern '?ERROR ?Exception ?error' \
                 --query 'events[-2:].message' --output text 2>/dev/null | tr '\n\t' '  ' | cut -c1-800 \
                 | xargs -0 -I{} echo "::error title=$g log::{}"

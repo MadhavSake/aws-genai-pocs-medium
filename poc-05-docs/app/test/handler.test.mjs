@@ -1,4 +1,4 @@
-// POC 07 pipeline tests with mocked AWS clients.
+// POC 05 pipeline tests with mocked AWS clients.
 // CI copies ../lambda/*.mjs, this file and fixtures/ into one folder, then runs it.
 // Fixtures are hand-built in the shape of real Textract responses with fictional
 // data; replace them with recorded responses after the first apply.
@@ -12,13 +12,13 @@ import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 
 Object.assign(process.env, {
   AWS_REGION: "ap-south-1",
-  STATE_MACHINE_ARN: "arn:aws:states:ap-south-1:111122223333:stateMachine:genai-poc07-lite-pipeline",
-  TABLE_NAME: "genai-poc07-lite-documents",
+  STATE_MACHINE_ARN: "arn:aws:states:ap-south-1:111122223333:stateMachine:genai-poc05-lite-pipeline",
+  TABLE_NAME: "genai-poc05-lite-documents",
   RECORD_TTL_DAYS: "30",
 });
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
-const BUCKET = "genai-poc07-lite-docs-111122223333";
+const BUCKET = "genai-poc05-lite-docs-111122223333";
 
 // --- mocks --------------------------------------------------------------------
 const objects = new Map();

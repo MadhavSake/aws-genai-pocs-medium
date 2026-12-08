@@ -1,4 +1,4 @@
-# POC 07 – Document processing lite stack
+# POC 05 – Document processing lite stack
 #
 #   PUT incoming/<doc-type>/<file> ──► S3 docs bucket
 #                                         │ s3:ObjectCreated (bucket notification)

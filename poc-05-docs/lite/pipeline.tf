@@ -186,7 +186,7 @@ resource "random_password" "access_key" {
 
 resource "aws_ssm_parameter" "access_key" {
   name        = "/${var.name_prefix}/access-key"
-  description = "Shared key for the POC 07 document UI"
+  description = "Shared key for the POC 05 document UI"
   type        = "SecureString"
   value       = random_password.access_key.result
 }
@@ -324,7 +324,7 @@ locals {
   } }
 
   definition = {
-    Comment = "POC 07: Textract -> rules -> Comprehend PII masking -> DynamoDB. Steps pass S3 pointers, never document values."
+    Comment = "POC 05: Textract -> rules -> Comprehend PII masking -> DynamoDB. Steps pass S3 pointers, never document values."
     StartAt = "Extract"
     States = {
       Extract  = merge(local.lambda_step.extract, { Next = "Validate" })

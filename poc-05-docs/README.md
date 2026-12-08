@@ -1,4 +1,4 @@
-# POC 07 – Document processing with Textract + Comprehend
+# POC 05 – Document processing with Textract + Comprehend
 
 Upload an invoice or a KYC document (PAN card, ID) to S3; a Step Functions workflow extracts the fields with Amazon Textract, finds and masks personal data with Amazon Comprehend, checks the result against Indian business rules (GSTIN, PAN, totals) and stores a masked, structured record in DynamoDB.
 
@@ -12,12 +12,12 @@ This POC needs **no Bedrock access**: every step uses Textract, Comprehend, Lamb
 Browser / aws s3 cp
       │  PUT incoming/<doc-type>/<file>
       ▼
-S3 bucket  genai-poc07-lite-docs-<account>
+S3 bucket  genai-poc05-lite-docs-<account>
       │  s3:ObjectCreated (bucket notification)
       ▼
-Lambda  genai-poc07-lite-start ──► StartExecution
+Lambda  genai-poc05-lite-start ──► StartExecution
       ▼
-Step Functions  genai-poc07-lite-pipeline (Standard)
+Step Functions  genai-poc05-lite-pipeline (Standard)
   1. extract   Lambda: Textract by doc type (prefix incoming/<type>/)
                  invoice → AnalyzeExpense   (vendor, GSTINs, line items, tax, total)
                  pan     → AnalyzeDocument + Queries (PAN, name, father's name, DOB)
@@ -30,7 +30,7 @@ Step Functions  genai-poc07-lite-pipeline (Standard)
                write results/<doc-id>/masked.json and the DynamoDB record
       │
       ▼
-DynamoDB  genai-poc07-lite-documents  ◄── small UI / API (Lambda function URL) lists results
+DynamoDB  genai-poc05-lite-documents  ◄── small UI / API (Lambda function URL) lists results
 ```
 
 Everything is pay-per-use. Idle cost is S3 storage for a few test files.
@@ -87,7 +87,7 @@ The smoke test checks that no raw PAN appears anywhere in the stored records; th
 ## Repository layout
 
 ```
-poc-07-docs/
+poc-05-docs/
 ├── README.md
 ├── lite/                 # Terraform root
 │   ├── versions.tf       # providers, S3 backend (partial config)
@@ -111,13 +111,13 @@ poc-07-docs/
 2. ~~Lambdas `start`, `extract`, `validate`, `mask` (Node.js 22) with 14 tests on Textract-shaped fixtures; rules in `rules.mjs`.~~ Replace fixtures with recorded responses after the first apply.
 3. ~~State machine (retries, Catch → `failed` record), one IAM role per Lambda, S3 notification.~~
 4. ~~Fictional samples: `invoice-ok.png` (all checks pass), `invoice-needs-review.png` (inter-state buyer charged CGST+SGST, wrong total), `pan-specimen.png`.~~
-5. ~~Workflow `deploy poc-07-docs lite`: `plan` / `apply` / `test` / `purge` / `destroy`.~~
+5. ~~Workflow `deploy poc-05-docs lite`: `plan` / `apply` / `test` / `purge` / `destroy`.~~
 6. ~~UI on a Lambda function URL (shared key in SSM): upload, list, checks, masked fields, delete.~~
 7. Blog draft.
 
 ## Production gaps (future `prod-ready/` stack)
 
-`lite` uses the production architecture (the AWS Intelligent Document Processing pattern) but only its first layer. A later `poc-07-docs/prod-ready/` stack, sharing `app/`, would add the items below. Not planned for now.
+`lite` uses the production architecture (the AWS Intelligent Document Processing pattern) but only its first layer. A later `poc-05-docs/prod-ready/` stack, sharing `app/`, would add the items below. Not planned for now.
 
 | Area | `lite` today | Production |
 |---|---|---|
@@ -134,7 +134,7 @@ poc-07-docs/
 
 ## Deploy and use
 
-Actions → **deploy poc-07-docs lite**:
+Actions → **deploy poc-05-docs lite**:
 
 | Action | What it does |
 |---|---|
@@ -147,7 +147,7 @@ Actions → **deploy poc-07-docs lite**:
 The app URL is in the run summary. The access key is in SSM:
 
 ```bash
-aws ssm get-parameter --name /genai-poc07-lite/access-key --with-decryption --query Parameter.Value --output text
+aws ssm get-parameter --name /genai-poc05-lite/access-key --with-decryption --query Parameter.Value --output text
 ```
 
 In the UI: enter the key, pick the document type, upload a file from `samples/`, and the record appears in about 10–20 seconds. **Delete document and its data** removes the record, the upload and `results/<doc-id>/` at once.
@@ -159,7 +159,7 @@ Notes:
 Local run:
 
 ```bash
-cd poc-07-docs/lite
+cd poc-05-docs/lite
 cp backend.hcl.example backend.hcl   # set the state bucket
 terraform init -backend-config=backend.hcl
 terraform plan

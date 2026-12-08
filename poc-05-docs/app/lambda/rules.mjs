@@ -1,4 +1,4 @@
-// Pure business rules for POC 07: Indian tax IDs, amounts, invoice checks and
+// Pure business rules for POC 05: Indian tax IDs, amounts, invoice checks and
 // masking. No AWS calls here, so every rule is unit-tested directly.
 
 const BASE36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";

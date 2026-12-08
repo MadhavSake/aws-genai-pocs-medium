@@ -1,4 +1,4 @@
-"""Generate the fictional sample documents for POC 07.
+"""Generate the fictional sample documents for POC 05.
 
 Every name, number and company here is invented; the GSTINs and PAN only have
 a valid *format* so the validation rules can be exercised. Each image carries a

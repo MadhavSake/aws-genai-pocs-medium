@@ -6,7 +6,7 @@ variable "region" {
 variable "name_prefix" {
   description = "Prefix for every resource in this stack. Must match the deploy role's genai-poc0* pattern."
   type        = string
-  default     = "genai-poc07-lite"
+  default     = "genai-poc05-lite"
 }
 
 variable "incoming_expiry_days" {
