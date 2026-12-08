@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text-to-SQL sales assistant POC</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --text: #1f1e1b; --muted: #6b6a64;
+    --border: #e2e0d8; --accent: #0f6e56; --accent-text: #ffffff; --chip: #efede6;
+    --code: #f1efe8; --error: #a32d2d; --warn-bg: #fdf3e1; --warn-border: #e8c98a;
+    --user: #e1f5ee; --user-text: #04342c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b19; --panel: #242422; --text: #ecebe6; --muted: #a3a29b;
+      --border: #3a3936; --accent: #5dcaa5; --accent-text: #04342c; --chip: #2f2f2c;
+      --code: #2b2b28; --error: #f09595; --warn-bg: #3a2f1c; --warn-border: #7a6232;
+      --user: #085041; --user-text: #e1f5ee;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+  aside { border-right: 1px solid var(--border); padding: 16px; font-size: 13px; overflow-y: auto; max-height: 100vh; position: sticky; top: 0; }
+  aside h2 { font-size: 13px; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  aside .t { font-weight: 600; margin-top: 10px; }
+  aside .c { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); }
+  aside .c span:first-child { color: var(--text); }
+  main { padding: 0 20px; max-width: 980px; width: 100%; display: flex; flex-direction: column; height: 100vh; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header small { color: var(--muted); font-size: 13px; display: block; }
+  button, input { font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .keybox { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+  .keybox input { width: 190px; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+  .q { align-self: flex-end; background: var(--user); color: var(--user-text); padding: 8px 14px; border-radius: 12px; max-width: 80%; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+  .card.blocked { background: var(--warn-bg); border-color: var(--warn-border); }
+  .answer { font-size: 16px; margin: 0 0 8px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 9px; margin-right: 6px; background: var(--chip); color: var(--muted); }
+  .badge.ok { color: var(--accent); }
+  .badge.warn { color: var(--error); }
+  pre { background: var(--code); border-radius: 8px; padding: 10px 12px; overflow-x: auto; font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; margin: 6px 0; white-space: pre-wrap; }
+  .label { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .explain { font-size: 14px; color: var(--muted); margin: 4px 0; }
+  table { border-collapse: collapse; font-size: 13px; margin-top: 6px; width: 100%; }
+  th, td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tablewrap { max-height: 320px; overflow: auto; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .err { color: var(--error); }
+  .samples { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 0 4px; border-top: 1px solid var(--border); }
+  .samples button { font-size: 13px; padding: 4px 10px; background: var(--chip); border-color: transparent; }
+  form { display: flex; gap: 8px; padding: 8px 0 14px; }
+  form input { flex: 1; }
+  .thinking { color: var(--muted); font-size: 14px; }
+  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } aside { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <strong>Tables</strong>
+    <div id="schema" class="explain">Enter the access key to load the schema.</div>
+    <h2>Guard</h2>
+    <div class="explain">SELECT only · allowed tables only · one statement · LIMIT added · read-only DuckDB, no file or network access · 20 s limit</div>
+  </aside>
+  <main>
+    <header>
+      <div>
+        <h1>Ask the sales data</h1>
+        <small>Sahyadri Traders (fictional) · FY 2025-26 · Bedrock Nova → SQL guard → DuckDB on S3 Parquet</small>
+      </div>
+      <div class="keybox">
+        <label for="key">Access key</label>
+        <input id="key" type="password" autocomplete="off" placeholder="paste the POC key">
+        <button id="savekey">Save</button>
+      </div>
+    </header>
+    <div id="log"></div>
+    <div class="samples" id="samples"></div>
+    <form id="f">
+      <input id="question" maxlength="300" placeholder="Ask about sales, GST, customers, products…" autocomplete="off">
+      <button class="primary" id="send">Ask</button>
+    </form>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const store = {
+  get() { try { return localStorage.getItem("poc07key") || ""; } catch { return ""; } },
+  set(v) { try { localStorage.setItem("poc07key", v); } catch {} },
+};
+let key = store.get();
+$("key").value = key ? "••••••••" : "";
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const NUM = /^(tinyint|smallint|integer|bigint|hugeint|double|real|float|decimal)/i;
+const fmtNum = (v, type) => {
+  if (v === null || v === "") return "";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return esc(v);
+  const dec = /^(decimal|double|real|float)/i.test(type) ? 2 : 0;
+  return n.toLocaleString("en-IN", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+};
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-poc-key": key, ...(opts.headers || {}) } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
+}
+
+async function loadSchema() {
+  if (!key) return;
+  try {
+    const s = await api("/api/schema");
+    $("schema").innerHTML = Object.entries(s.tables).map(([name, t]) =>
+      `<div class="t">${esc(name)}${t.partitioned_by ? ` <span class="badge">partition: ${esc(t.partitioned_by)}</span>` : ""}</div>` +
+      t.columns.map((c) => `<div class="c" title="${esc(c.note)}"><span>${esc(c.name)}</span><span>${esc(c.type.replace(/\(.*\)/, ""))}</span></div>`).join("")).join("");
+    $("samples").innerHTML = s.samples.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+    $("samples").querySelectorAll("button").forEach((b) => b.onclick = () => { $("question").value = b.textContent; send(); });
+  } catch (e) {
+    $("schema").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  }
+}
+
+$("savekey").onclick = () => {
+  const v = $("key").value.trim();
+  if (!v || v.startsWith("•")) return;
+  key = v; store.set(v); $("key").value = "••••••••"; loadSchema();
+};
+
+function render(r) {
+  const blocked = r.status === "blocked" || r.status === "no_sql";
+  const badge = { ok: '<span class="badge ok">answered</span>', blocked: '<span class="badge warn">blocked by SQL guard</span>',
+    no_sql: '<span class="badge warn">no query</span>', error: '<span class="badge warn">error</span>' }[r.status] || "";
+  let h = `<div class="card${blocked ? " blocked" : ""}">${badge}<p class="answer">${esc(r.answer)}</p>`;
+  if (r.explanation) h += `<div class="explain">${esc(r.explanation)}</div>`;
+  if (r.sql) h += `<div class="label">SQL run on DuckDB</div><pre>${esc(r.sql)}</pre>`;
+  else if (r.model_sql) h += `<div class="label">SQL the model wrote (not run)</div><pre>${esc(r.model_sql)}</pre>`;
+  if (r.error) h += `<div class="err">${esc(r.error)}</div>`;
+  if (r.columns?.length) {
+    const num = r.columns.map((c) => NUM.test(c.type));
+    h += `<div class="tablewrap"><table><thead><tr>${r.columns.map((c, i) => `<th class="${num[i] ? "n" : ""}">${esc(c.name)}</th>`).join("")}</tr></thead><tbody>` +
+      r.rows.map((row) => `<tr>${row.map((v, i) => `<td class="${num[i] ? "n" : ""}">${num[i] ? fmtNum(v, r.columns[i].type) : esc(v)}</td>`).join("")}</tr>`).join("") +
+      `</tbody></table></div>`;
+  }
+  const s = r.stats || {};
+  h += `<div class="meta">`;
+  if (r.row_count !== undefined) h += `<span>${r.row_count} row${r.row_count === 1 ? "" : "s"}${r.truncated ? " (first 200)" : ""}</span>`;
+  if (s.query_ms) h += `<span>query ${(s.query_ms / 1000).toFixed(1)} s</span>`;
+  if (s.model_ms) h += `<span>model ${(s.model_ms / 1000).toFixed(1)} s</span>`;
+  if (s.attempts > 1) h += `<span>${s.attempts} attempts</span>`;
+  h += `</div></div>`;
+  return h;
+}
+
+async function send() {
+  const q = $("question").value.trim();
+  if (!q) return;
+  if (!key) { $("key").focus(); return; }
+  $("question").value = "";
+  $("send").disabled = true;
+  const log = $("log");
+  log.insertAdjacentHTML("beforeend", `<div class="q">${esc(q)}</div><div class="thinking" id="wait">Writing SQL and querying the data…</div>`);
+  log.scrollTop = log.scrollHeight;
+  try {
+    const r = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+    $("wait").outerHTML = render(r);
+  } catch (e) {
+    $("wait").outerHTML = `<div class="card err">${esc(e.message)}</div>`;
+  } finally {
+    $("send").disabled = false;
+    log.scrollTop = log.scrollHeight;
+  }
+}
+$("f").onsubmit = (e) => { e.preventDefault(); send(); };
+loadSchema();
+</script>
+</body>
+</html>

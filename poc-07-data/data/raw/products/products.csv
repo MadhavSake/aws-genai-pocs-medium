@@ -1,0 +1,26 @@
+product_id,product_name,category,hsn_code,gst_rate,list_price
+P001,Basmati Rice 25 kg,Groceries,1006,5,2150
+P002,Toor Dal 30 kg,Groceries,0713,5,4200
+P003,Sunflower Oil 15 L,Groceries,1512,5,2350
+P004,Tea Premium 1 kg,Groceries,0902,5,540
+P005,Jaggery Cubes 10 kg,Groceries,1701,5,720
+P006,Ghee 1 L,Dairy,0405,12,640
+P007,Paneer 5 kg,Dairy,0406,5,1650
+P008,Dry Fruit Mix 1 kg,Groceries,0813,12,980
+P009,Namkeen Box 5 kg,Packaged Food,2106,12,1100
+P010,Biscuit Carton,Packaged Food,1905,18,860
+P011,Instant Noodles Carton,Packaged Food,1902,18,720
+P012,Bathing Soap Carton,Personal Care,3401,18,1250
+P013,Shampoo 1 L,Personal Care,3305,18,390
+P014,Toothpaste Carton,Personal Care,3306,18,1480
+P015,Detergent 10 kg,Home Care,3402,18,1150
+P016,Floor Cleaner 5 L,Home Care,3402,18,560
+P017,LED Bulb Pack of 10,Electricals,8539,12,990
+P018,Ceiling Fan,Electricals,8414,18,2450
+P019,Extension Board,Electricals,8536,18,420
+P020,Mixer Grinder,Appliances,8509,18,3350
+P021,Water Purifier,Appliances,8421,18,9800
+P022,Air Cooler,Appliances,8479,18,7400
+P023,Smart TV 43 inch,Electronics,8528,28,26500
+P024,Air Conditioner 1.5 ton,Electronics,8415,28,34500
+P025,Mobile Phone,Electronics,8517,18,14200

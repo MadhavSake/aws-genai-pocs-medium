@@ -1,0 +1,61 @@
+customer_id,customer_name,city,state,segment,credit_limit
+C001,Silver Retail,Vadodara,Gujarat,Retailer,200000
+C002,Green Stores,Pune,Maharashtra,Retailer,200000
+C003,Star Electronics,Nashik,Maharashtra,Retailer,200000
+C004,Matrix Traders,Indore,Madhya Pradesh,Distributor,2200000
+C005,Om Distributors,Nagpur,Maharashtra,Corporate,1100000
+C006,Sai Solutions,Latur,Maharashtra,Retailer,300000
+C007,Ganesh Stores,Hyderabad,Telangana,Retailer,200000
+C008,Matrix Enterprises,New Delhi,Delhi,Retailer,400000
+C009,Prime Stores,Indore,Madhya Pradesh,Retailer,300000
+C010,Laxmi Traders,Warangal,Telangana,Retailer,500000
+C011,Royal Stores,Panaji,Goa,Retailer,300000
+C012,Metro Electronics,Aurangabad,Maharashtra,Distributor,2000000
+C013,Silver Mart,Warangal,Telangana,Retailer,200000
+C014,Navkar Agencies,Chennai,Tamil Nadu,Distributor,1900000
+C015,Matrix Supplies,Hubballi,Karnataka,Retailer,400000
+C016,Shree Supplies,Surat,Gujarat,Distributor,1100000
+C017,Vinayak Agencies,Nashik,Maharashtra,Retailer,500000
+C018,Navkar Retail,Ahmedabad,Gujarat,Retailer,500000
+C019,Pioneer Agencies,Kanpur,Uttar Pradesh,Corporate,1100000
+C020,Laxmi Retail,Latur,Maharashtra,Retailer,300000
+C021,Matrix Retail,Mysuru,Karnataka,Retailer,400000
+C022,Apex Stores,Hubballi,Karnataka,Retailer,200000
+C023,Prime Solutions,Ahmedabad,Gujarat,Retailer,500000
+C024,Blue Enterprises,Nashik,Maharashtra,Corporate,700000
+C025,Ganesh Mart,Hyderabad,Telangana,Retailer,200000
+C026,Shree Traders,Kochi,Kerala,Distributor,1800000
+C027,Green Supplies,Nashik,Maharashtra,Corporate,1200000
+C028,Metro Agencies,Nagpur,Maharashtra,Retailer,400000
+C029,Metro Retail,Madurai,Tamil Nadu,Retailer,400000
+C030,Shree Solutions,Bengaluru,Karnataka,Distributor,1800000
+C031,Unity Mart,Kochi,Kerala,Retailer,400000
+C032,Laxmi Stores,Kolkata,West Bengal,Corporate,800000
+C033,Blue Distributors,Latur,Maharashtra,Retailer,200000
+C034,Shree Agencies,Madurai,Tamil Nadu,Retailer,400000
+C035,Prime Mart,Indore,Madhya Pradesh,Retailer,200000
+C036,Laxmi Supplies,Aurangabad,Maharashtra,Retailer,200000
+C037,Metro Mart,Kolkata,West Bengal,Retailer,500000
+C038,Vinayak Supplies,Thiruvananthapuram,Kerala,Retailer,200000
+C039,Blue Supplies,Vadodara,Gujarat,Corporate,700000
+C040,Krishna Retail,Nashik,Maharashtra,Retailer,300000
+C041,Pioneer Retail,Latur,Maharashtra,Distributor,1300000
+C042,Unity Retail,Ahmedabad,Gujarat,Corporate,500000
+C043,Sun Distributors,Hubballi,Karnataka,Retailer,400000
+C044,Sun Solutions,Vadodara,Gujarat,Retailer,400000
+C045,Unity Electronics,Jaipur,Rajasthan,Corporate,1300000
+C046,Unity Enterprises,Kochi,Kerala,Distributor,1400000
+C047,Metro Stores,Noida,Uttar Pradesh,Retailer,500000
+C048,Ganesh Solutions,Pune,Maharashtra,Retailer,200000
+C049,Unity Supplies,Hyderabad,Telangana,Distributor,2400000
+C050,Silver Stores,Panaji,Goa,Distributor,1800000
+C051,Pioneer Supplies,Madurai,Tamil Nadu,Retailer,400000
+C052,Pioneer Distributors,Jaipur,Rajasthan,Retailer,500000
+C053,Navkar Distributors,Surat,Gujarat,Retailer,200000
+C054,Sai Mart,Nashik,Maharashtra,Corporate,800000
+C055,Ganesh Electronics,Kochi,Kerala,Retailer,300000
+C056,Star Solutions,Surat,Gujarat,Retailer,400000
+C057,Navkar Mart,Nashik,Maharashtra,Retailer,200000
+C058,Blue Mart,Chennai,Tamil Nadu,Retailer,200000
+C059,Sun Enterprises,Kochi,Kerala,Retailer,500000
+C060,Sun Electronics,Aurangabad,Maharashtra,Corporate,1200000

@@ -21,6 +21,7 @@ jobs:
           - poc-03-guardrails/lite
           - poc-05-docs/lite
           - poc-06-voice/lite
+          - poc-07-data/lite
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -96,6 +97,18 @@ jobs:
             && npm install --silent @aws-sdk/client-s3 @aws-sdk/client-sfn @aws-sdk/client-textract \
                  @aws-sdk/client-comprehend @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
             && node handler.test.mjs
+      - name: poc-07 lambda syntax
+        run: for f in poc-07-data/app/lambda/*.mjs; do node --check "$f"; done
+      - name: poc-07 SQL guard + real DuckDB pipeline tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-07-data/app/lambda/*.mjs poc-07-data/app/web/index.html poc-07-data/app/test/handler.test.mjs poc-07-data/app/package.json "$T/"
+          cp -r poc-07-data/data "$T/"
+          cd "$T" && npm install --silent \
+            && npm install --silent --no-save @aws-sdk/client-s3 @aws-sdk/client-bedrock-runtime \
+            && node handler.test.mjs
+      - name: poc-07 DuckDB layer builds for linux/arm64
+        run: poc-07-data/scripts/build-layer.sh
       - name: cli syntax
         run: python -m py_compile poc-01-chat/app/cli/chat.py
       - name: shellcheck

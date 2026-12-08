@@ -1,0 +1,9 @@
+{
+  "name": "poc-07-data-lambda",
+  "private": true,
+  "description": "Runtime dependency for the POC 07 Lambdas (Lambda layer). The AWS SDK comes with the Node.js 22 runtime.",
+  "type": "module",
+  "dependencies": {
+    "@duckdb/node-api": "2.0.1-r.1"
+  }
+}

@@ -14,6 +14,7 @@ Everything here is **pay-per-use**: no clusters, no NAT gateways, no hourly char
 | 04 | [HR agent on AgentCore](poc-04-agent/README.md) | Tool use through MCP, hooks that pin identity, check-before-write, human confirmation via interrupts, scripted-model unit tests | Bedrock AgentCore Runtime, Gateway and Memory, Strands Agents, Nova Lite, Lambda, DynamoDB |
 | 05 | [Invoice and PAN document processing](poc-05-docs/README.md) | OCR with Textract (AnalyzeExpense, Queries), GST/PAN business rules, PII masking with Comprehend + patterns, Step Functions pipeline with retries | Amazon Textract, Amazon Comprehend, AWS Step Functions, Lambda, S3, DynamoDB |
 | 06 | [Voice HR assistant in Hindi and English](poc-06-voice/README.md) | Speech to text with language identification, LLM intent and date extraction as JSON with rule fallback, deterministic replies, text to speech, confirmation before writes | Amazon Transcribe, Amazon Bedrock (Nova Lite), Amazon Polly, Lambda, S3 event notifications, DynamoDB |
+| 07 | [Data pipeline + Text-to-SQL](poc-07-data/README.md) | CSV to partitioned Parquet with a data-quality gate, Text-to-SQL prompt design, a SQL guard in code, a read-only locked-down query engine, one self-repair retry | Amazon Bedrock (Nova Lite), Lambda (+ DuckDB layer), S3 |
 
 More POCs (agents on Amazon Bedrock AgentCore, document processing) will be added here together with their blog posts.
 
@@ -62,6 +63,10 @@ POC 02:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embe
 ├── poc-06-voice/
 │   ├── app/              # process (Transcribe), respond (Nova + rules + Polly), UI/API, tests
 │   └── lite/             # Terraform root: S3, DynamoDB, 3 Lambdas, bucket notifications
+├── poc-07-data/
+│   ├── data/             # fictional sales / GST data generator, CSVs, expected totals
+│   ├── app/              # etl (DuckDB quality gate + Parquet), api (Nova → SQL guard → read-only DuckDB), UI, tests
+│   └── lite/             # Terraform root: S3, DuckDB layer, 2 Lambdas, function URL
 └── .github/workflows/    # CI, deploy, Bedrock access check, inventory
 ```
 
@@ -89,6 +94,7 @@ No AWS access keys are stored in GitHub. The workflows assume the deploy role wi
 | `deploy poc-04-agent lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `ingest`, `test` or `destroy`; apply ends with a 12-check agent smoke test |
 | `deploy poc-05-docs lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `test`, `purge` or `destroy`; apply ends with a smoke test on 3 fictional documents |
 | `deploy poc-06-voice lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `test`, `purge` or `destroy`; apply sends Hindi and English sample questions through Transcribe → Nova → Polly and applies one leave |
+| `deploy poc-07-data lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `etl`, `test` or `destroy`; apply runs the pipeline (quality gate + Parquet), then asks known questions, checks the answers and that write requests are refused |
 | `bedrock access check` | manual | One tiny Converse call per model/Region to diagnose model access |
 | `inventory` | manual | Lists any `genai-poc*` resources left after a destroy |
 
@@ -109,6 +115,7 @@ Destroy what you are not using. A budget alert, if you create one, notifies you;
 - Part 3: Amazon Bedrock Guardrails in practice *(link coming)*
 - Part 5: Reading invoices and PAN cards with Amazon Textract (POC 05) *(link coming)*
 - Part 6: A Hindi + English voice assistant with Transcribe, Bedrock and Polly (POC 06) *(link coming)*
+- Part 7: Ask your sales data in plain English (POC 07) *(link coming)*
 
 ## Disclaimer
 

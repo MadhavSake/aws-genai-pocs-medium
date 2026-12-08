@@ -1,0 +1,18 @@
+{
+  "rows": {
+    "customers": 60,
+    "products": 25,
+    "sales": 2952
+  },
+  "invoices": 1500,
+  "months": 12,
+  "total_gst": 26619338.04,
+  "total_taxable": 120030765.31,
+  "top3_states_by_taxable": [
+    "Maharashtra",
+    "Gujarat",
+    "Kerala"
+  ],
+  "taxable_2026_03": 7883751.75,
+  "top_category": "Electronics"
+}
