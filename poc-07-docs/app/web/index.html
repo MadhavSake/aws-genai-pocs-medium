@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document Check</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f1c; --muted: #6b6f68; --line: #e3e1da;
+    --accent: #1f5f4a; --accent-ink: #ffffff;
+    --pass: #1f7a4d; --pass-bg: #e3f3ea; --fail: #b3261e; --fail-bg: #fbe7e5;
+    --warn: #8a5a00; --warn-bg: #fdf1d8; --none: #5f6368; --none-bg: #eeeeec;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141513; --panel: #1d1f1c; --ink: #ecebe6; --muted: #a2a59d; --line: #30332e;
+      --accent: #5fb592; --accent-ink: #0d1a14;
+      --pass: #7fd3a5; --pass-bg: #18301f; --fail: #f2a29b; --fail-bg: #3a1c1a;
+      --warn: #f0c46a; --warn-bg: #3a2e12; --none: #b7bab3; --none-bg: #2a2c28;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 20px 16px 8px; max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: baseline; justify-content: space-between; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  h1 span { color: var(--muted); font-weight: 400; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 16px 40px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { main { grid-template-columns: 360px 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .notice { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select, button { font: inherit; }
+  input[type=password], input[type=text], select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+  input[type=file] { width: 100%; font-size: 13px; }
+  button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--fail); border-color: var(--fail); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .msg { font-size: 13px; color: var(--muted); min-height: 1.5em; margin-top: 8px; }
+  .msg.err { color: var(--fail); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  tr.doc { cursor: pointer; }
+  tr.doc:hover td, tr.doc.sel td { background: var(--bg); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pass, .processed { color: var(--pass); background: var(--pass-bg); }
+  .fail, .failed { color: var(--fail); background: var(--fail-bg); }
+  .needs_review { color: var(--warn); background: var(--warn-bg); }
+  .not_found, .pending { color: var(--none); background: var(--none-bg); }
+  .mono { font-family: var(--mono); font-size: 13px; }
+  .muted { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); border-radius: 6px; padding: 10px; font: 12px/1.5 var(--mono); max-height: 280px; overflow: auto; margin: 0; }
+  .detail h3 { font-size: 13px; color: var(--muted); font-weight: 500; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Document Check <span>· POC 07 · Textract + Comprehend</span></h1>
+  <span class="muted" id="status"></span>
+</header>
+<main>
+  <section class="panel">
+    <div class="notice">Use fictional sample documents only. Raw uploads are kept for 1 day, extracted results for 7 days.</div>
+    <h2>Access</h2>
+    <label for="key">Access key</label>
+    <input id="key" type="password" autocomplete="off" placeholder="from SSM /genai-poc07-lite/access-key">
+    <div class="row"><button class="ghost" id="saveKey">Save key</button></div>
+
+    <h2 style="margin-top:22px">Upload</h2>
+    <label for="docType">Document type</label>
+    <select id="docType">
+      <option value="invoice">GST invoice (AnalyzeExpense)</option>
+      <option value="pan">PAN card (AnalyzeDocument + Queries)</option>
+      <option value="id">ID document (AnalyzeID, PNG/JPEG)</option>
+      <option value="other">Other form (AnalyzeDocument FORMS)</option>
+    </select>
+    <label for="file">File (PNG, JPEG, single-page PDF or TIFF, up to 4 MB)</label>
+    <input id="file" type="file" accept=".png,.jpg,.jpeg,.pdf,.tif,.tiff">
+    <div class="row"><button id="upload">Upload and process</button></div>
+    <div class="msg" id="uploadMsg"></div>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="margin-top:0; justify-content:space-between">
+      <h2 style="margin:0">Documents</h2>
+      <button class="ghost" id="refresh">Refresh</button>
+    </div>
+    <div class="scroll" style="margin-top:8px">
+      <table>
+        <thead><tr><th>File</th><th>Type</th><th>Status</th><th>PII found</th><th>Processed</th></tr></thead>
+        <tbody id="docs"><tr><td colspan="5" class="empty">Enter the access key to load documents.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="detail" id="detail"></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get() { try { return localStorage.getItem("poc07-key") || ""; } catch { return ""; } },
+  set(v) { try { localStorage.setItem("poc07-key", v); } catch {} },
+};
+let key = store.get();
+let selected = null;
+let pending = 0;
+let timer = null;
+$("key").value = key;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json", "x-poc-key": key, ...(opts.headers || {}) } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
+}
+const badge = (s) => `<span class="badge ${esc(s)}">${esc(String(s).replace("_", " "))}</span>`;
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString(); };
+
+async function loadDocs() {
+  if (!key) return;
+  try {
+    const { documents } = await api("/api/documents");
+    $("status").textContent = `${documents.length} document(s)`;
+    const rows = documents.map((d) => `
+      <tr class="doc ${d.doc_id === selected ? "sel" : ""}" data-id="${esc(d.doc_id)}">
+        <td class="mono">${esc(d.source_file)}</td>
+        <td>${esc(d.doc_type)}</td>
+        <td>${badge(d.status)}${d.failed_checks ? ` <span class="muted">${d.failed_checks} failed</span>` : ""}</td>
+        <td>${d.status === "failed" ? "" : esc(d.pii_count)}</td>
+        <td class="muted">${esc(when(d.created_at))}</td>
+      </tr>`).join("");
+    const waiting = pending ? `<tr><td colspan="5">${badge("pending")} <span class="muted">${pending} upload(s) processing…</span></td></tr>` : "";
+    $("docs").innerHTML = waiting + (rows || `<tr><td colspan="5" class="empty">No documents yet. Upload a sample from poc-07-docs/samples/.</td></tr>`);
+    document.querySelectorAll("tr.doc").forEach((tr) => tr.addEventListener("click", () => showDoc(tr.dataset.id)));
+    return documents;
+  } catch (e) {
+    $("docs").innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`;
+  }
+}
+
+function table(obj) {
+  const entries = Object.entries(obj || {});
+  if (!entries.length) return `<div class="empty">None</div>`;
+  return `<table>${entries.map(([k, v]) => `<tr><th style="width:40%">${esc(k)}</th><td class="mono">${esc(v)}</td></tr>`).join("")}</table>`;
+}
+
+async function showDoc(id) {
+  selected = id;
+  document.querySelectorAll("tr.doc").forEach((tr) => tr.classList.toggle("sel", tr.dataset.id === id));
+  $("detail").innerHTML = `<div class="empty">Loading…</div>`;
+  try {
+    const d = await api(`/api/documents/${id}`);
+    const checks = (d.checks || []).map((c) => `<tr><td class="mono">${esc(c.id)}</td><td>${badge(c.status)}</td><td class="muted">${esc(c.detail)}</td></tr>`).join("");
+    const lines = (d.line_items || []).map((l) => `<tr><td>${esc(l.description)}</td><td class="mono">${esc(l.quantity ?? "")}</td><td class="mono">${esc(l.amount ?? "")}</td></tr>`).join("");
+    const taxes = (d.tax_lines || []).map((t) => `<tr><td>${esc(t.label)}</td><td class="mono">${esc(t.amount)}</td></tr>`).join("");
+    const pii = Object.entries(d.pii?.types || {}).map(([t, n]) => `${esc(t)} × ${esc(n)}`).join(", ") || "none";
+    $("detail").innerHTML = `
+      <h3>${esc(d.source_file)} ${badge(d.status)}</h3>
+      <div class="muted" style="font-size:13px">${esc(d.doc_type)} · ${esc(d.textract_api || "")} · <span class="mono">${esc(d.doc_id)}</span></div>
+      ${d.status === "failed" ? `<h3>Error</h3><pre>${esc(d.error)}\n${esc(d.cause)}</pre>` : ""}
+      ${checks ? `<h3>Checks</h3><div class="scroll"><table>${checks}</table></div>` : ""}
+      ${d.fields ? `<h3>Fields (masked)</h3>${table(d.fields)}` : ""}
+      ${lines ? `<h3>Line items</h3><div class="scroll"><table><tr><th>Item</th><th>Qty</th><th>Amount</th></tr>${lines}</table></div>` : ""}
+      ${taxes ? `<h3>Tax lines</h3><table>${taxes}</table>` : ""}
+      ${d.pii ? `<h3>PII detected by Comprehend</h3><div>${pii}</div>` : ""}
+      ${d.masked_text ? `<h3>Extracted text (masked)</h3><pre>${esc(d.masked_text)}</pre>` : ""}
+      <div class="row" style="margin-top:18px"><button class="danger" id="purge">Delete document and its data</button></div>`;
+    $("purge").addEventListener("click", async () => {
+      if (!confirm("Delete this record, its upload and its extracted results?")) return;
+      try { await api(`/api/documents/${id}`, { method: "DELETE" }); selected = null; $("detail").innerHTML = ""; loadDocs(); }
+      catch (e) { alert(e.message); }
+    });
+  } catch (e) {
+    $("detail").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+function poll(before) {
+  clearInterval(timer);
+  let tries = 0;
+  timer = setInterval(async () => {
+    const docs = await loadDocs();
+    tries++;
+    if ((docs && docs.length > before) || tries > 24) {
+      pending = 0; clearInterval(timer); loadDocs();
+      if (docs && docs.length > before) showDoc(docs[0].doc_id);
+    }
+  }, 5000);
+}
+
+$("saveKey").addEventListener("click", () => { key = $("key").value.trim(); store.set(key); loadDocs(); });
+$("refresh").addEventListener("click", loadDocs);
+$("upload").addEventListener("click", async () => {
+  const f = $("file").files[0];
+  const msg = $("uploadMsg");
+  msg.className = "msg";
+  if (!key) { msg.textContent = "Enter the access key first."; msg.className = "msg err"; return; }
+  if (!f) { msg.textContent = "Choose a file."; msg.className = "msg err"; return; }
+  if (f.size > 4 * 1024 * 1024) { msg.textContent = "File is larger than 4 MB."; msg.className = "msg err"; return; }
+  $("upload").disabled = true;
+  msg.textContent = "Uploading…";
+  try {
+    const before = ((await api("/api/documents")).documents || []).length;
+    const contentBase64 = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(",")[1]);
+      r.onerror = () => reject(new Error("could not read the file"));
+      r.readAsDataURL(f);
+    });
+    const res = await api("/api/upload", { method: "POST", body: JSON.stringify({ docType: $("docType").value, fileName: f.name, contentBase64 }) });
+    msg.textContent = res.message;
+    pending = 1;
+    loadDocs();
+    poll(before);
+  } catch (e) {
+    msg.textContent = e.message; msg.className = "msg err";
+  } finally {
+    $("upload").disabled = false;
+  }
+});
+loadDocs();
+</script>
+</body>
+</html>

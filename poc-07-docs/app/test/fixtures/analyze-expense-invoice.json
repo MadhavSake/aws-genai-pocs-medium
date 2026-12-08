@@ -1,0 +1,287 @@
+{
+ "DocumentMetadata": {
+  "Pages": 1
+ },
+ "ExpenseDocuments": [
+  {
+   "ExpenseIndex": 1,
+   "SummaryFields": [
+    {
+     "Type": {
+      "Text": "VENDOR_NAME"
+     },
+     "ValueDetection": {
+      "Text": "Sahyadri Cloud Supplies Pvt Ltd",
+      "Confidence": 98.0
+     }
+    },
+    {
+     "Type": {
+      "Text": "OTHER"
+     },
+     "ValueDetection": {
+      "Text": "27AAACM1234Q1ZB",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "GSTIN:"
+     }
+    },
+    {
+     "Type": {
+      "Text": "INVOICE_RECEIPT_ID"
+     },
+     "ValueDetection": {
+      "Text": "SCS/2026/0142",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "Invoice No:"
+     }
+    },
+    {
+     "Type": {
+      "Text": "INVOICE_RECEIPT_DATE"
+     },
+     "ValueDetection": {
+      "Text": "20/10/2026",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "Date:"
+     }
+    },
+    {
+     "Type": {
+      "Text": "RECEIVER_NAME"
+     },
+     "ValueDetection": {
+      "Text": "Manjara Demo Traders",
+      "Confidence": 98.0
+     }
+    },
+    {
+     "Type": {
+      "Text": "OTHER"
+     },
+     "ValueDetection": {
+      "Text": "27AABCP5678K1ZV",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "GSTIN:"
+     }
+    },
+    {
+     "Type": {
+      "Text": "SUBTOTAL"
+     },
+     "ValueDetection": {
+      "Text": "15,000.00",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "Subtotal"
+     }
+    },
+    {
+     "Type": {
+      "Text": "TAX"
+     },
+     "ValueDetection": {
+      "Text": "1,350.00",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "CGST @ 9%"
+     }
+    },
+    {
+     "Type": {
+      "Text": "TAX"
+     },
+     "ValueDetection": {
+      "Text": "1,350.00",
+      "Confidence": 98.0
+     },
+     "LabelDetection": {
+      "Text": "SGST @ 9%"
+     }
+    },
+    {
+     "Type": {
+      "Text": "TOTAL"
+     },
+     "ValueDetection": {
+      "Text": "₹17,700.00",
+      "Confidence": 90.0
+     },
+     "LabelDetection": {
+      "Text": "Total"
+     }
+    },
+    {
+     "Type": {
+      "Text": "TOTAL"
+     },
+     "ValueDetection": {
+      "Text": "17,700",
+      "Confidence": 60.0
+     },
+     "LabelDetection": {
+      "Text": "Amount"
+     }
+    }
+   ],
+   "LineItemGroups": [
+    {
+     "LineItemGroupIndex": 1,
+     "LineItems": [
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Cloud consulting - 10 hrs"
+         }
+        },
+        {
+         "Type": {
+          "Text": "PRICE"
+         },
+         "ValueDetection": {
+          "Text": "10,000.00"
+         }
+        },
+        {
+         "Type": {
+          "Text": "EXPENSE_ROW"
+         },
+         "ValueDetection": {
+          "Text": "Cloud consulting - 10 hrs 10,000.00"
+         }
+        }
+       ]
+      },
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Terraform module review"
+         }
+        },
+        {
+         "Type": {
+          "Text": "PRICE"
+         },
+         "ValueDetection": {
+          "Text": "5,000.00"
+         }
+        },
+        {
+         "Type": {
+          "Text": "EXPENSE_ROW"
+         },
+         "ValueDetection": {
+          "Text": "Terraform module review 5,000.00"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "Blocks": [
+    {
+     "BlockType": "LINE",
+     "Id": "l0",
+     "Text": "TAX INVOICE",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l1",
+     "Text": "Sahyadri Cloud Supplies Pvt Ltd",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l2",
+     "Text": "GSTIN: 27AAACM1234Q1ZB",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l3",
+     "Text": "Invoice No: SCS/2026/0142",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l4",
+     "Text": "Date: 20/10/2026",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l5",
+     "Text": "Bill To: Manjara Demo Traders",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l6",
+     "Text": "GSTIN: 27AABCP5678K1ZV",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l7",
+     "Text": "Contact: Rahul Deshmukh, +91 98220 12345",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l8",
+     "Text": "Cloud consulting - 10 hrs 10,000.00",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l9",
+     "Text": "Terraform module review 5,000.00",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l10",
+     "Text": "Subtotal 15,000.00",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l11",
+     "Text": "CGST @ 9% 1,350.00",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l12",
+     "Text": "SGST @ 9% 1,350.00",
+     "Confidence": 99.0
+    },
+    {
+     "BlockType": "LINE",
+     "Id": "l13",
+     "Text": "Total ₹17,700.00",
+     "Confidence": 99.0
+    }
+   ]
+  }
+ ]
+}

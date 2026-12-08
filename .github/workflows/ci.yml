@@ -19,6 +19,7 @@ jobs:
           - poc-01-chat/lite
           - poc-02-rag/lite
           - poc-03-guardrails/lite
+          - poc-07-docs/lite
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -70,6 +71,17 @@ jobs:
             jq -e '.metadataAttributes | type == "object"' "$f" >/dev/null || { echo "::error file=$f::invalid metadata sidecar"; exit 1; }
             [ -f "${f%.metadata.json}" ] || { echo "::error file=$f::sidecar has no matching document"; exit 1; }
           done
+      - name: poc-07 lambda syntax
+        run: for f in poc-07-docs/app/lambda/*.mjs; do node --check "$f"; done
+      - name: poc-07 pipeline + rules tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-07-docs/app/lambda/*.mjs poc-07-docs/app/web/index.html poc-07-docs/app/test/handler.test.mjs "$T/"
+          cp -r poc-07-docs/app/test/fixtures "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-s3 @aws-sdk/client-sfn @aws-sdk/client-textract \
+                 @aws-sdk/client-comprehend @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
+            && node handler.test.mjs
       - name: cli syntax
         run: python -m py_compile poc-01-chat/app/cli/chat.py
       - name: shellcheck

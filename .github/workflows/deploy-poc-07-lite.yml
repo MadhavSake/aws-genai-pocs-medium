@@ -1,0 +1,228 @@
+name: deploy poc-07-docs lite
+
+# - Push to main touching this POC -> plan only (no changes).
+# - Actions tab -> "Run workflow":
+#     plan     show changes
+#     apply    deploy, then run the smoke test with the fictional samples
+#     test     smoke test only (uploads the samples again)
+#     purge    delete every uploaded document, result and record (stack stays)
+#     destroy  remove everything (run the inventory workflow afterwards)
+# AWS access is through GitHub OIDC; the role trusts only the main branch of this repo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "poc-07-docs/**"
+      - ".github/workflows/deploy-poc-07-lite.yml"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to run"
+        type: choice
+        options: [plan, apply, test, purge, destroy]
+        default: plan
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: poc-07-docs-lite
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  STATE_KEY: poc-07-docs/lite/terraform.tfstate
+  ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'plan' }}
+  REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+jobs:
+  terraform:
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.action || 'plan' }}
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: poc-07-docs/lite
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repository variables
+        id: vars
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          if [ -z "$ROLE" ] || [ -z "$BUCKET" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::AWS_DEPLOY_ROLE_ARN / TF_STATE_BUCKET repo variables are not set. Skipping."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.vars.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-poc07-lite-${{ github.run_id }}
+          aws-region: ${{ env.REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.vars.outputs.configured == 'true'
+        with:
+          terraform_version: "~1.10"
+          terraform_wrapper: false
+
+      - name: terraform init
+        if: steps.vars.outputs.configured == 'true'
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=${STATE_KEY}" \
+            -backend-config="region=${REGION}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: terraform plan
+        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'plan' || env.ACTION == 'apply' || env.ACTION == 'destroy')
+        run: |
+          set -o pipefail
+          if [ "$ACTION" = "destroy" ]; then DESTROY="-destroy"; else DESTROY=""; fi
+          if ! terraform plan $DESTROY -no-color -out=tfplan 2>&1 | tee plan.log; then
+            awk '/^Error: /{n=16} n>0{print; n--}' plan.log | paste -sd'|' - | tr '|' '\n' \
+              | awk 'BEGIN{b=""} /^Error: /{if(b!="")print b; b=$0; next} {gsub(/^ +/,""); if($0!="")b=b" | "$0} END{if(b!="")print b}' \
+              | head -n 10 | while IFS= read -r line; do echo "::error title=terraform plan::${line:0:900}"; done
+            exit 1
+          fi
+          echo "::notice title=Plan (${ACTION})::$(grep -E '^(Plan:|No changes)' plan.log | tail -1)"
+          {
+            echo "### Terraform plan (${ACTION})"
+            echo '```'
+            grep -E '^(Plan:|No changes|  # )' plan.log | tail -n 60
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: terraform apply
+        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'destroy')
+        run: |
+          set -o pipefail
+          if ! terraform apply -no-color tfplan 2>&1 | tee apply.log; then
+            awk '/^Error: /{n=16} n>0{print; n--}' apply.log | paste -sd'|' - | tr '|' '\n' \
+              | awk 'BEGIN{b=""} /^Error: /{if(b!="")print b; b=$0; next} {gsub(/^ +/,""); if($0!="")b=b" | "$0} END{if(b!="")print b}' \
+              | head -n 10 | while IFS= read -r line; do echo "::error title=terraform apply::${line:0:900}"; done
+            exit 1
+          fi
+
+      - name: Show endpoints
+        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'test')
+        run: |
+          URL=$(terraform output -raw app_url)
+          {
+            echo "### Deployed"
+            echo "- App URL: $URL"
+            echo "- Docs bucket: \`$(terraform output -raw docs_bucket)\`"
+            echo "- Table: \`$(terraform output -raw documents_table)\`"
+            echo "- State machine: \`$(terraform output -raw state_machine_arn)\`"
+            echo "- Access key: \`aws ssm get-parameter --name $(terraform output -raw access_key_parameter) --with-decryption --query Parameter.Value --output text\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=App URL::$URL"
+
+      - name: Smoke test
+        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'test')
+        env:
+          RUN_TAG: ci-${{ github.run_id }}
+        run: |
+          URL=$(terraform output -raw app_url)
+          BUCKET=$(terraform output -raw docs_bucket)
+          KEY=$(aws ssm get-parameter --name "$(terraform output -raw access_key_parameter)" \
+            --with-decryption --query Parameter.Value --output text)
+          echo "::add-mask::$KEY"
+          SAMPLES=../samples
+          FAIL=0
+          check() { # title, true/false, details
+            if [ "$2" = "true" ]; then echo "::notice title=PASS $1::${3:0:500}"; else echo "::error title=FAIL $1::${3:0:700}"; FAIL=1; fi
+          }
+          warn() { echo "::warning title=$1::${2:0:700}"; }
+          api() { curl -sS --max-time 30 -H "x-poc-key: $KEY" -H "content-type: application/json" "$@"; }
+
+          echo "::notice title=Health::$(curl -sS --retry 5 --retry-all-errors --max-time 20 "$URL/api/health")"
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' "$URL/api/documents")
+          check "auth" "$([ "$CODE" = 401 ] && echo true || echo false)" "HTTP $CODE without key"
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' "$URL/")
+          check "UI page" "$([ "$CODE" = 200 ] && echo true || echo false)" "HTTP $CODE"
+
+          # 1. Upload through the API (same path as the UI).
+          jq -n --arg n "$RUN_TAG-invoice-ok.png" --arg c "$(base64 -w0 "$SAMPLES/invoice-ok.png")" \
+            '{docType:"invoice", fileName:$n, contentBase64:$c}' > /tmp/upload.json
+          OUT=$(api -X POST "$URL/api/upload" -d @/tmp/upload.json)
+          check "upload via API" "$(echo "$OUT" | jq '.key | startswith("incoming/invoice/")')" "$OUT"
+
+          # 2. Upload straight to S3 (same path as a batch drop).
+          aws s3 cp --only-show-errors "$SAMPLES/invoice-needs-review.png" "s3://$BUCKET/incoming/invoice/$RUN_TAG-invoice-needs-review.png"
+          aws s3 cp --only-show-errors "$SAMPLES/pan-specimen.png" "s3://$BUCKET/incoming/pan/$RUN_TAG-pan-specimen.png"
+
+          # Wait for the three records.
+          for _ in $(seq 1 36); do
+            DOCS=$(api "$URL/api/documents" | jq --arg t "$RUN_TAG-" '[.documents[] | select(.source_file | contains($t))]')
+            [ "$(echo "$DOCS" | jq length)" -ge 3 ] && break
+            sleep 5
+          done
+          echo "$DOCS" | jq -c '.[] | {source_file, status, failed_checks, pii_count, error}'
+          check "3 documents processed" "$(echo "$DOCS" | jq 'length == 3')" "$(echo "$DOCS" | jq -c '[.[] | {source_file, status}]')"
+
+          detail() { # suffix -> full record
+            ID=$(echo "$DOCS" | jq -r --arg s "$1" '.[] | select(.source_file | endswith($s)) | .doc_id' | head -1)
+            [ -n "$ID" ] && api "$URL/api/documents/$ID" || echo '{}'
+          }
+          summary() { echo "$1" | jq -c '{status, error, cause: (.cause // "" | .[0:300]), fields, checks: [.checks[]? | "\(.id)=\(.status)"], pii}'; }
+
+          INV=$(detail "invoice-ok.png")
+          REV=$(detail "invoice-needs-review.png")
+          PAN=$(detail "pan-specimen.png")
+          {
+            echo "### Smoke test records (masked)"
+            for R in "$INV" "$REV" "$PAN"; do
+              echo '```json'; echo "$R" | jq '{source_file, status, textract_api, fields, checks, pii, error, cause}'; echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Hard requirements: nothing failed, PAN masked, no raw PAN anywhere in the records.
+          for R in "$INV" "$REV" "$PAN"; do
+            check "not failed $(echo "$R" | jq -r .source_file)" "$(echo "$R" | jq '.status != null and .status != "failed"')" "$(summary "$R")"
+          done
+          check "PAN masked" "$(echo "$PAN" | jq '.fields.panNumber == "AB******4E"')" "$(summary "$PAN")"
+          check "no raw PAN in records" "$(echo "$INV$REV$PAN" | grep -q ABCPD1234E && echo false || echo true)" "searched all 3 records for the raw PAN"
+
+          # Expected outcomes; Textract output on real images may differ, so these warn first.
+          [ "$(echo "$INV" | jq -r .status)" = processed ] && echo "::notice title=PASS invoice-ok processed::$(summary "$INV")" || warn "invoice-ok not processed" "$(summary "$INV")"
+          [ "$(echo "$REV" | jq '[.checks[]? | select(.id == "tax_split" and .status == "fail")] | length')" = 1 ] \
+            && echo "::notice title=PASS needs-review caught::$(summary "$REV")" || warn "needs-review: tax_split not flagged" "$(summary "$REV")"
+          [ "$(echo "$PAN" | jq -r '.checks[]? | select(.id=="pan_format") | .status')" = pass ] \
+            && echo "::notice title=PASS PAN checks::$(summary "$PAN")" || warn "PAN checks" "$(summary "$PAN")"
+
+          if [ "$FAIL" -ne 0 ]; then
+            for g in start extract validate mask; do
+              aws logs filter-log-events --region "$REGION" --log-group-name "/aws/lambda/genai-poc07-lite-$g" \
+                --start-time $(( ($(date +%s) - 600) * 1000 )) --filter-pattern '?ERROR ?Exception ?error' \
+                --query 'events[-2:].message' --output text 2>/dev/null | tr '\n\t' '  ' | cut -c1-800 \
+                | xargs -0 -I{} echo "::error title=$g log::{}"
+            done
+            exit 1
+          fi
+
+      - name: Purge documents
+        if: steps.vars.outputs.configured == 'true' && env.ACTION == 'purge'
+        run: |
+          BUCKET=$(terraform output -raw docs_bucket)
+          TABLE=$(terraform output -raw documents_table)
+          aws s3 rm --only-show-errors --recursive "s3://$BUCKET/incoming/"
+          aws s3 rm --only-show-errors --recursive "s3://$BUCKET/results/"
+          N=0
+          for ID in $(aws dynamodb scan --table-name "$TABLE" --projection-expression doc_id --query 'Items[].doc_id.S' --output text); do
+            aws dynamodb delete-item --table-name "$TABLE" --key "{\"doc_id\":{\"S\":\"$ID\"}}"
+            N=$((N + 1))
+          done
+          echo "::notice title=Purged::$N records, all uploads and results"

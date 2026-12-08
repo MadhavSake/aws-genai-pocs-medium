@@ -1,0 +1,183 @@
+{
+ "DocumentMetadata": {
+  "Pages": 1
+ },
+ "Blocks": [
+  {
+   "BlockType": "LINE",
+   "Id": "l0",
+   "Text": "INCOME TAX DEPARTMENT",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l1",
+   "Text": "GOVT. OF INDIA",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l2",
+   "Text": "Permanent Account Number Card",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l3",
+   "Text": "ABCPD1234E",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l4",
+   "Text": "Name",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l5",
+   "Text": "RAHUL DESHMUKH",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l6",
+   "Text": "Father's Name",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l7",
+   "Text": "SURESH DESHMUKH",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l8",
+   "Text": "Date of Birth",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "LINE",
+   "Id": "l9",
+   "Text": "15/08/1994",
+   "Confidence": 99.0
+  },
+  {
+   "BlockType": "QUERY",
+   "Id": "q0",
+   "Query": {
+    "Text": "PAN_NUMBER",
+    "Alias": "PAN_NUMBER"
+   },
+   "Relationships": [
+    {
+     "Type": "ANSWER",
+     "Ids": [
+      "r0",
+      "r0b"
+     ]
+    }
+   ]
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r0",
+   "Text": "ABCPD 1234E",
+   "Confidence": 95.0
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r0b",
+   "Text": "WRONG",
+   "Confidence": 10.0
+  },
+  {
+   "BlockType": "QUERY",
+   "Id": "q1",
+   "Query": {
+    "Text": "NAME",
+    "Alias": "NAME"
+   },
+   "Relationships": [
+    {
+     "Type": "ANSWER",
+     "Ids": [
+      "r1",
+      "r1b"
+     ]
+    }
+   ]
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r1",
+   "Text": "RAHUL DESHMUKH",
+   "Confidence": 95.0
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r1b",
+   "Text": "WRONG",
+   "Confidence": 10.0
+  },
+  {
+   "BlockType": "QUERY",
+   "Id": "q2",
+   "Query": {
+    "Text": "FATHER_NAME",
+    "Alias": "FATHER_NAME"
+   },
+   "Relationships": [
+    {
+     "Type": "ANSWER",
+     "Ids": [
+      "r2",
+      "r2b"
+     ]
+    }
+   ]
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r2",
+   "Text": "SURESH DESHMUKH",
+   "Confidence": 95.0
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r2b",
+   "Text": "WRONG",
+   "Confidence": 10.0
+  },
+  {
+   "BlockType": "QUERY",
+   "Id": "q3",
+   "Query": {
+    "Text": "DOB",
+    "Alias": "DOB"
+   },
+   "Relationships": [
+    {
+     "Type": "ANSWER",
+     "Ids": [
+      "r3",
+      "r3b"
+     ]
+    }
+   ]
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r3",
+   "Text": "15/08/1994",
+   "Confidence": 95.0
+  },
+  {
+   "BlockType": "QUERY_RESULT",
+   "Id": "r3b",
+   "Text": "WRONG",
+   "Confidence": 10.0
+  }
+ ]
+}
