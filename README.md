@@ -115,7 +115,7 @@ Destroy what you are not using. A budget alert, if you create one, notifies you;
 - Part 3: Amazon Bedrock Guardrails in practice *(link coming)*
 - Part 5: Reading invoices and PAN cards with Amazon Textract (POC 05) *(link coming)*
 - Part 6: A Hindi + English voice assistant with Transcribe, Bedrock and Polly (POC 06) *(link coming)*
-- Part 7: Ask your sales data in plain English (POC 07) *(link coming)*
+- Part 7: Text-to-SQL on AWS with Amazon Bedrock (POC 07) *(link coming)*
 
 ## Disclaimer
 
