@@ -20,6 +20,7 @@ jobs:
           - poc-02-rag/lite
           - poc-03-guardrails/lite
           - poc-05-docs/lite
+          - poc-06-voice/lite
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -74,6 +75,19 @@ jobs:
       - name: poc-05 lambda syntax
         run: for f in poc-05-docs/app/lambda/*.mjs; do node --check "$f"; done
       - name: poc-05 pipeline + rules tests
+      - name: poc-06 lambda syntax
+        run: for f in poc-06-voice/app/lambda/*.mjs; do node --check "$f"; done
+      - name: poc-06 voice pipeline tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-06-voice/app/lambda/*.mjs poc-06-voice/app/web/index.html poc-06-voice/app/test/handler.test.mjs "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-s3 @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
+                 @aws-sdk/client-transcribe @aws-sdk/client-polly @aws-sdk/client-bedrock-runtime \
+            && node handler.test.mjs
+      - name: poc-06 hr.mjs matches poc-04 (except header and created_by)
+        run: |
+          diff <(sed '1d;/created_by/d' poc-04-agent/app/lambda/hr.mjs) <(sed '1d;/created_by/d' poc-06-voice/app/lambda/hr.mjs)
         run: |
           T=$(mktemp -d)
           cp poc-05-docs/app/lambda/*.mjs poc-05-docs/app/web/index.html poc-05-docs/app/test/handler.test.mjs "$T/"

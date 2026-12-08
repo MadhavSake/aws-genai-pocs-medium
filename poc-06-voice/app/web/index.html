@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice HR assistant POC</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --text: #1f1e1b; --muted: #6b6a64;
+    --border: #e2e0d8; --accent: #0f6e56; --accent-text: #ffffff; --rec: #c0392b;
+    --user: #e1f5ee; --user-text: #04342c; --error: #a32d2d; --chip: #efede6;
+    --warn-bg: #fdf3e1; --warn-border: #e8c98a; --done: #0f6e56;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1b19; --panel: #242422; --text: #ecebe6; --muted: #a3a29b;
+      --border: #3a3936; --accent: #5dcaa5; --accent-text: #04342c; --rec: #f07b6b;
+      --user: #085041; --user-text: #e1f5ee; --error: #f09595; --chip: #2f2f2c;
+      --warn-bg: #3a2f1c; --warn-border: #7a6232; --done: #5dcaa5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif; display: flex; justify-content: center; min-height: 100vh; }
+  main { width: 100%; max-width: 860px; display: flex; flex-direction: column; height: 100vh; padding: 0 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  header h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  header small { color: var(--muted); font-size: 13px; }
+  button, select, input { font: inherit; font-size: 14px; border-radius: 8px; padding: 7px 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+  .controls label { display: flex; gap: 6px; align-items: center; }
+  #balance { margin-left: auto; }
+  .chip { display: inline-block; background: var(--chip); border-radius: 999px; padding: 1px 9px; font-size: 12px; color: var(--muted); margin: 2px 4px 2px 0; }
+  #log { flex: 1; overflow-y: auto; padding: 16px 0; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 88%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; word-wrap: break-word; }
+  .user { align-self: flex-end; background: var(--user); color: var(--user-text); }
+  .bot { align-self: flex-start; background: var(--panel); border: 1px solid var(--border); }
+  .bot audio { display: block; margin-top: 8px; width: 100%; max-width: 360px; height: 34px; }
+  .meta { font-size: 12px; color: var(--muted); }
+  .user + .meta { align-self: flex-end; margin-top: -6px; }
+  .bot + .meta { align-self: flex-start; margin-top: -6px; }
+  .err { color: var(--error); align-self: flex-start; }
+  .steps { align-self: flex-start; display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+  .steps span { border: 1px solid var(--border); border-radius: 999px; padding: 1px 10px; color: var(--muted); background: var(--panel); }
+  .steps span.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .steps span.ok { border-color: var(--done); color: var(--done); }
+  .confirm { align-self: flex-start; max-width: 88%; background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 12px; padding: 12px 14px; }
+  .confirm p { margin: 0 0 10px; }
+  .confirm .actions { display: flex; gap: 8px; }
+  .talk { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0 6px; border-top: 1px solid var(--border); }
+  #mic { width: 76px; height: 76px; border-radius: 50%; font-size: 30px; border: 2px solid var(--accent); background: var(--accent); color: var(--accent-text); }
+  #mic.rec { background: var(--rec); border-color: var(--rec); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(192,57,43,.45); } 50% { box-shadow: 0 0 0 12px rgba(192,57,43,0); } }
+  #hint { font-size: 13px; color: var(--muted); text-align: center; }
+  .samples { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .samples button { font-size: 13px; padding: 4px 10px; }
+  form { display: flex; gap: 8px; padding: 8px 0 14px; }
+  form input { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Sahyadri HR voice assistant</h1>
+      <small>Amazon Transcribe · Bedrock Nova + rules · Amazon Polly · Hindi + English</small>
+    </div>
+    <button id="change-key" type="button">Access key</button>
+  </header>
+  <div class="controls">
+    <label>Act as <select id="employee"><option value="">(enter access key)</option></select></label>
+    <label>Language
+      <select id="language">
+        <option value="auto">Auto (Hindi / English)</option>
+        <option value="hi-IN">हिन्दी</option>
+        <option value="en-IN">English (India)</option>
+      </select>
+    </label>
+    <span id="balance"></span>
+  </div>
+  <div id="log"></div>
+  <div class="talk">
+    <button id="mic" type="button" title="Click to speak, click again to send">🎤</button>
+    <div id="hint">Click the mic, ask your question, click again to send.</div>
+    <div class="samples" id="samples"></div>
+  </div>
+  <form id="form">
+    <input id="text" placeholder="…or type a question (skips Transcribe)" maxlength="300" autocomplete="off">
+    <button class="primary" type="submit">Send</button>
+  </form>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+    del: (k) => { try { localStorage.removeItem(k); } catch {} },
+  };
+  const state = { key: store.get("poc06-key"), busy: false, rec: null, chunks: [], started: 0 };
+  const log = $("log");
+  const SAMPLES = [
+    { language: "hi-IN", text: "मेरी कितनी छुट्टियाँ बाकी हैं?" },
+    { language: "en-IN", text: "How many leave days do I have left?" },
+    { language: "hi-IN", text: "मुझे अगले सोमवार से बुधवार तक छुट्टी चाहिए" },
+    { language: "en-IN", text: "I need annual leave next Friday" },
+  ];
+  const STEPS = ["Upload", "Transcribe", "Nova + rules", "Polly"];
+  const STATUS_STEP = { uploaded: 0, transcribing: 1, thinking: 2, done: 4 };
+
+  const scroll = () => { log.scrollTop = log.scrollHeight; };
+  function add(cls, text) {
+    const el = document.createElement("div");
+    el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    log.appendChild(el); scroll();
+    return el;
+  }
+  const meta = (text) => add("meta", text);
+
+  function askKey() {
+    const k = prompt("Access key (from SSM /genai-poc06-lite/access-key):", "");
+    if (k) { state.key = k.trim(); store.set("poc06-key", state.key); loadEmployees(); }
+  }
+  $("change-key").onclick = askKey;
+
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      ...opts,
+      headers: { "content-type": "application/json", "x-poc-key": state.key || "" },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.status === 401) { state.key = null; store.del("poc06-key"); }
+    if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+    return body;
+  }
+
+  async function loadEmployees() {
+    if (!state.key) return;
+    try {
+      const { employees } = await api("/api/employees");
+      $("employee").innerHTML = employees.map((e) => `<option value="${e.employeeId}">${e.name} (${e.employeeId})</option>`).join("");
+      refreshBalance();
+    } catch (e) { add("err", e.message); }
+  }
+  async function refreshBalance() {
+    const id = $("employee").value;
+    if (!id) return;
+    try {
+      const b = await api(`/api/balance?employee=${id}`);
+      $("balance").innerHTML = `<span class="chip">Annual ${b.annual_balance}</span><span class="chip">Sick ${b.sick_balance}</span><span class="chip">${b.requests.length} upcoming</span>`;
+    } catch { $("balance").textContent = ""; }
+  }
+  $("employee").onchange = refreshBalance;
+
+  function stepsEl() {
+    const el = add("steps");
+    el.innerHTML = STEPS.map((s) => `<span>${s}</span>`).join("");
+    return (n) => [...el.children].forEach((c, i) => { c.className = i < n ? "ok" : i === n ? "on" : ""; });
+  }
+
+  function playable(b64) {
+    const a = document.createElement("audio");
+    a.controls = true;
+    a.src = `data:audio/mpeg;base64,${b64}`;
+    a.play().catch(() => {});
+    return a;
+  }
+
+  const LANG_LABEL = { "hi-IN": "हिन्दी", "en-IN": "English" };
+  function showAnswer(r) {
+    if (r.transcript !== undefined && r.channel !== "text") {
+      add("msg user", r.transcript || "(nothing heard)");
+      const score = r.language_score ? ` (${Math.round(r.language_score * 100)}%)` : "";
+      meta(`Transcribe: ${LANG_LABEL[r.language] || r.language}${score}`);
+    }
+    const bot = add("msg bot", r.reply_text);
+    if (r.audio_base64) bot.appendChild(playable(r.audio_base64));
+    const t = r.timings || {};
+    const parts = [
+      `intent: ${r.intent}`,
+      r.understood_by ? `by ${r.understood_by}` : "",
+      t.transcribe_ms ? `transcribe ${(t.transcribe_ms / 1000).toFixed(1)} s` : "",
+      t.understand_ms ? `understand ${(t.understand_ms / 1000).toFixed(1)} s` : "",
+      t.speak_ms ? `speak ${(t.speak_ms / 1000).toFixed(1)} s` : "",
+      r.voice ? `voice ${r.voice}` : "",
+    ].filter(Boolean);
+    meta(parts.join(" · "));
+    if (r.pending) confirmCard(r.id, r.pending, r.language);
+    refreshBalance();
+  }
+
+  function confirmCard(id, p, language) {
+    const hi = String(language).startsWith("hi");
+    const el = add("confirm");
+    const range = p.start_date === p.end_date ? p.start_date : `${p.start_date} → ${p.end_date}`;
+    el.innerHTML = `<p><b>${hi ? "आवेदन भेजें?" : "Submit this leave?"}</b><br>${p.leave_type} · ${range}</p>
+      <div class="actions"><button class="primary" data-d="confirm">${hi ? "हाँ, भेजें" : "Confirm"}</button><button data-d="cancel">${hi ? "रद्द करें" : "Cancel"}</button></div>`;
+    el.querySelectorAll("button").forEach((b) => b.onclick = async () => {
+      el.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      try {
+        const r = await api(`/api/requests/${id}/confirm`, { method: "POST", body: JSON.stringify({ decision: b.dataset.d }) });
+        const bot = add("msg bot", r.reply_text);
+        bot.appendChild(playable(r.audio_base64));
+        if (r.result?.request_id) meta(`request ${r.result.request_id} · ${r.result.status}`);
+        refreshBalance();
+      } catch (e) { add("err", e.message); }
+    });
+  }
+
+  async function poll(id, setStep) {
+    const until = Date.now() + 120_000;
+    while (Date.now() < until) {
+      const r = await api(`/api/requests/${id}`);
+      setStep(STATUS_STEP[r.status] ?? 0);
+      if (r.status === "done") return r;
+      if (r.status === "failed") throw new Error(r.error || "failed");
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+    throw new Error("timed out after 2 minutes");
+  }
+
+  const toBase64 = (blob) => new Promise((ok, fail) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(String(fr.result).split(",")[1]);
+    fr.onerror = fail;
+    fr.readAsDataURL(blob);
+  });
+
+  async function sendAudio(contentBase64, mimeType, label) {
+    const employeeId = $("employee").value;
+    if (!state.key || !employeeId) return askKey();
+    state.busy = true; setBusy();
+    if (label) add("msg user", label);
+    const setStep = stepsEl();
+    setStep(0);
+    try {
+      const { id } = await api("/api/upload", { method: "POST", body: JSON.stringify({ employeeId, language: $("language").value, mimeType, contentBase64 }) });
+      showAnswer(await poll(id, setStep));
+    } catch (e) { add("err", e.message); }
+    state.busy = false; setBusy();
+  }
+
+  function setBusy() {
+    $("mic").disabled = state.busy;
+    document.querySelectorAll(".samples button, #form button").forEach((b) => (b.disabled = state.busy));
+  }
+
+  $("mic").onclick = async () => {
+    if (state.rec) { state.rec.stop(); return; }
+    if (!state.key || !$("employee").value) return askKey();
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { add("err", `Microphone: ${e.message}`); return; }
+    const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    const rec = new MediaRecorder(stream, type ? { mimeType: type } : {});
+    state.rec = rec; state.chunks = []; state.started = Date.now();
+    rec.ondataavailable = (e) => e.data.size && state.chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      $("mic").classList.remove("rec"); $("hint").textContent = "Click the mic, ask your question, click again to send.";
+      state.rec = null;
+      clearTimeout(state.timer);
+      const blob = new Blob(state.chunks, { type: rec.mimeType });
+      if (Date.now() - state.started < 800) { add("err", "Too short. Hold on a little longer."); return; }
+      await sendAudio(await toBase64(blob), rec.mimeType, `🎤 ${((Date.now() - state.started) / 1000).toFixed(1)} s recording`);
+    };
+    rec.start();
+    $("mic").classList.add("rec"); $("hint").textContent = "Listening… click again to send (max 20 s).";
+    state.timer = setTimeout(() => rec.state === "recording" && rec.stop(), 20_000);
+  };
+
+  // Sample questions: Polly speaks the sample, then it goes through the same
+  // upload -> Transcribe path as a real recording (no microphone needed).
+  $("samples").innerHTML = SAMPLES.map((s, i) => `<button type="button" data-i="${i}">▶ ${s.text}</button>`).join("");
+  $("samples").querySelectorAll("button").forEach((b) => b.onclick = async () => {
+    const s = SAMPLES[b.dataset.i];
+    if (!state.key || !$("employee").value) return askKey();
+    try {
+      const a = await api("/api/sample", { method: "POST", body: JSON.stringify(s) });
+      await sendAudio(a.contentBase64, a.mimeType, `▶ sample: ${s.text}`);
+    } catch (e) { add("err", e.message); }
+  });
+
+  $("form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const text = $("text").value.trim();
+    const employeeId = $("employee").value;
+    if (!text) return;
+    if (!state.key || !employeeId) return askKey();
+    const language = $("language").value === "auto" ? (/[ऀ-ॿ]/.test(text) ? "hi-IN" : "en-IN") : $("language").value;
+    $("text").value = "";
+    state.busy = true; setBusy();
+    add("msg user", text);
+    meta("typed (Transcribe skipped)");
+    try { showAnswer(await api("/api/ask", { method: "POST", body: JSON.stringify({ employeeId, language, text }) })); }
+    catch (e) { add("err", e.message); }
+    state.busy = false; setBusy();
+  };
+
+  if (!state.key) askKey(); else loadEmployees();
+})();
+</script>
+</body>
+</html>

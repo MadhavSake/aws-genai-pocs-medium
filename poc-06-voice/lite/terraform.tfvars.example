@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) to override defaults for local runs.
+# region      = "ap-south-1"
+# polly_voice = "Kajal"
+# model_id    = "apac.amazon.nova-lite-v1:0"
