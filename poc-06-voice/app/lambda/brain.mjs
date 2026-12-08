@@ -194,7 +194,7 @@ export const replies = {
     if (!r.submitted) return replies.checkFailed(r, lang);
     if (lang === "hi") {
       const st = r.status === "PENDING_APPROVAL" ? "मैनेजर की मंज़ूरी के लिए भेजा गया है" : "दर्ज हो गया है";
-      return `आपका आवेदन ${st}। आवेदन नंबर ${r.request_id.split("").join(" ")}। अब ${r.balance_after} छुट्टियाँ बाकी हैं।`;
+      return `आपका आवेदन ${st}। आवेदन नंबर ${r.request_id}। अब ${r.balance_after} छुट्टियाँ बाकी हैं।`;
     }
     const st = r.status === "PENDING_APPROVAL" ? "sent to your manager for approval" : "recorded";
     return `Your leave request ${r.request_id} has been ${st}. You now have ${r.balance_after} days left.`;
