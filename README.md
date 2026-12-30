@@ -15,8 +15,11 @@ Everything here is **pay-per-use**: no clusters, no NAT gateways, no hourly char
 | 05 | [Invoice and PAN document processing](poc-05-docs/README.md) | OCR with Textract (AnalyzeExpense, Queries), GST/PAN business rules, PII masking with Comprehend + patterns, Step Functions pipeline with retries | Amazon Textract, Amazon Comprehend, AWS Step Functions, Lambda, S3, DynamoDB |
 | 06 | [Voice HR assistant in Hindi and English](poc-06-voice/README.md) | Speech to text with language identification, LLM intent and date extraction as JSON with rule fallback, deterministic replies, text to speech, confirmation before writes | Amazon Transcribe, Amazon Bedrock (Nova Lite), Amazon Polly, Lambda, S3 event notifications, DynamoDB |
 | 07 | [Data pipeline + Text-to-SQL](poc-07-data/README.md) | CSV to partitioned Parquet with a data-quality gate, Text-to-SQL prompt design, a SQL guard in code, a read-only locked-down query engine, one self-repair retry | Amazon Bedrock (Nova Lite), Lambda (+ DuckDB layer), S3 |
+| 10 | [Agent evaluations](poc-10-agentcore-evals/README.md) | Scoring a team of three agents against ground truth, tokens and cost per agent, a quality gate in GitHub Actions and a bad prompt to test the gate | Bedrock AgentCore Evaluations, Runtime and Gateway, Strands Agents, application inference profiles, Knowledge Bases |
+| 11 | [Governing agent actions with Cedar](poc-11-agentcore-policy/README.md) | Per-user and per-argument rules on tool calls, default deny, forbid over permit, LOG_ONLY vs ENFORCE | Bedrock AgentCore Policy and Gateway, Cedar, Amazon Cognito, Lambda |
+| 12 | [Multi-agent over A2A](poc-12-multi-agent-a2a/README.md) | Agent cards and `message/send`, MCP vs A2A, passing the user's identity through every hop | Bedrock AgentCore Runtime (HTTP and A2A), Gateway and Policy, Strands Agents, Amazon Cognito |
 
-More POCs (agents on Amazon Bedrock AgentCore, document processing) will be added here together with their blog posts.
+POC 08 (EKS) and POC 09 (observability) are not in this repository yet. More POCs will be added together with their blog posts.
 
 ## Architecture at a glance
 
@@ -40,7 +43,8 @@ POC 02:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embe
 │   ├── chat-backend/     # Lambda (Node.js, response streaming) + IAM + function URL
 │   ├── chat-frontend/    # optional private S3 + CloudFront
 │   ├── knowledge-base/   # Bedrock Knowledge Base on S3 Vectors + docs bucket + data source
-│   └── session-store/    # DynamoDB on-demand table with TTL
+│   ├── session-store/    # DynamoDB on-demand table with TTL
+│   └── governed-gateway/ # Cognito + AgentCore Gateway + Cedar policy engine + demo tools (POC 11, 12)
 ├── poc-01-chat/
 │   ├── app/              # Lambda handler, web UI, local Python CLI, tests
 │   └── lite/             # Terraform root
@@ -67,6 +71,18 @@ POC 02:  docs/ ──► S3 ──ingestion──► chunks ──► Titan embe
 │   ├── data/             # fictional sales / GST data generator, CSVs, expected totals
 │   ├── app/              # etl (DuckDB quality gate + Parquet), api (Nova → SQL guard → read-only DuckDB), UI, tests
 │   └── lite/             # Terraform root: S3, DuckDB layer, 2 Lambdas, function URL
+├── poc-10-agentcore-evals/
+│   ├── agent/            # supervisor, leave and policy agents (Strands), tests
+│   ├── evals/            # 20 questions, thresholds, evaluation runner, tests
+│   └── lite/             # Terraform root (uses the POC 02 docs and the POC 04 HR tools)
+├── poc-11-agentcore-policy/
+│   ├── policies/         # five Cedar policies
+│   ├── tests/            # 12 allow / deny checks
+│   └── lite/             # Terraform root
+├── poc-12-multi-agent-a2a/
+│   ├── agent/            # one package, three runtimes (supervisor, leave, expense)
+│   ├── tests/            # 8 end-to-end checks
+│   └── lite/             # Terraform root (uses the POC 11 policies)
 └── .github/workflows/    # CI, deploy, Bedrock access check, inventory
 ```
 
@@ -95,6 +111,9 @@ No AWS access keys are stored in GitHub. The workflows assume the deploy role wi
 | `deploy poc-05-docs lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `test`, `purge` or `destroy`; apply ends with a smoke test on 3 fictional documents |
 | `deploy poc-06-voice lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `test`, `purge` or `destroy`; apply sends Hindi and English sample questions through Transcribe → Nova → Polly and applies one leave |
 | `deploy poc-07-data lite` | manual (push to `main` runs `plan` only) | `plan`, `apply`, `etl`, `test` or `destroy`; apply runs the pipeline (quality gate + Parquet), then asks known questions, checks the answers and that write requests are refused |
+| `deploy poc-10-agentcore-evals lite` | manual | `plan`, `apply` (3-question smoke test), `eval` (20 questions with a quality gate), `eval-bad` (the gate must catch a worse prompt) or `destroy` |
+| `deploy poc-11-agentcore-policy lite` | manual | `plan`, `apply`, `test` (12 checks) or `destroy`, in `ENFORCE` or `LOG_ONLY` mode |
+| `deploy poc-12-multi-agent-a2a lite` | manual | `plan`, `apply`, `test` (8 checks) or `destroy` |
 | `bedrock access check` | manual | One tiny Converse call per model/Region to diagnose model access |
 | `inventory` | manual | Lists any `genai-poc*` resources left after a destroy |
 
@@ -116,6 +135,9 @@ Destroy what you are not using. A budget alert, if you create one, notifies you;
 - Part 5: Reading invoices and PAN cards with Amazon Textract (POC 05) *(link coming)*
 - Part 6: A Hindi + English voice assistant with Transcribe, Bedrock and Polly (POC 06) *(link coming)*
 - Part 7: Text-to-SQL on AWS with Amazon Bedrock (POC 07) *(link coming)*
+- Part 10: Grading a team of AI agents: AgentCore Evaluations, step by step (POC 10) *(link coming)*
+- Part 11: Rules an AI agent cannot talk its way around: AgentCore Policy and Cedar (POC 11) *(link coming)*
+- Part 12: Agents calling agents: A2A, MCP and the user's identity on AgentCore (POC 12) *(link coming)*
 
 ## Disclaimer
 

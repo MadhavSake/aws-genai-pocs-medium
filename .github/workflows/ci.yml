@@ -22,6 +22,9 @@ jobs:
           - poc-05-docs/lite
           - poc-06-voice/lite
           - poc-07-data/lite
+          - poc-10-agentcore-evals/lite
+          - poc-11-agentcore-policy/lite
+          - poc-12-multi-agent-a2a/lite
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -76,6 +79,14 @@ jobs:
       - name: poc-05 lambda syntax
         run: for f in poc-05-docs/app/lambda/*.mjs; do node --check "$f"; done
       - name: poc-05 pipeline + rules tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-05-docs/app/lambda/*.mjs poc-05-docs/app/web/index.html poc-05-docs/app/test/handler.test.mjs "$T/"
+          cp -r poc-05-docs/app/test/fixtures "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-s3 @aws-sdk/client-sfn @aws-sdk/client-textract \
+                 @aws-sdk/client-comprehend @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
+            && node handler.test.mjs
       - name: poc-06 lambda syntax
         run: for f in poc-06-voice/app/lambda/*.mjs; do node --check "$f"; done
       - name: poc-06 voice pipeline tests
@@ -89,14 +100,6 @@ jobs:
       - name: poc-06 hr.mjs matches poc-04 (except header and created_by)
         run: |
           diff <(sed '1d;/created_by/d' poc-04-agent/app/lambda/hr.mjs) <(sed '1d;/created_by/d' poc-06-voice/app/lambda/hr.mjs)
-        run: |
-          T=$(mktemp -d)
-          cp poc-05-docs/app/lambda/*.mjs poc-05-docs/app/web/index.html poc-05-docs/app/test/handler.test.mjs "$T/"
-          cp -r poc-05-docs/app/test/fixtures "$T/"
-          cd "$T" && npm init -y >/dev/null \
-            && npm install --silent @aws-sdk/client-s3 @aws-sdk/client-sfn @aws-sdk/client-textract \
-                 @aws-sdk/client-comprehend @aws-sdk/client-dynamodb @aws-sdk/lib-dynamodb \
-            && node handler.test.mjs
       - name: poc-07 lambda syntax
         run: for f in poc-07-data/app/lambda/*.mjs; do node --check "$f"; done
       - name: poc-07 SQL guard + real DuckDB pipeline tests
@@ -109,10 +112,17 @@ jobs:
             && node handler.test.mjs
       - name: poc-07 DuckDB layer builds for linux/arm64
         run: poc-07-data/scripts/build-layer.sh
+      - name: poc-10 agent team + evaluation runner tests
+        run: |
+          python -m venv /tmp/venv10
+          /tmp/venv10/bin/pip install -q -r poc-10-agentcore-evals/agent/requirements.txt pytest
+          /tmp/venv10/bin/pytest -q poc-10-agentcore-evals/agent/tests poc-10-agentcore-evals/evals/tests
+      - name: poc-11 / poc-12 Python syntax
+        run: python -m py_compile modules/governed-gateway/tools/index.py poc-11-agentcore-policy/tests/*.py poc-12-multi-agent-a2a/agent/main.py poc-12-multi-agent-a2a/tests/check.py
       - name: cli syntax
         run: python -m py_compile poc-01-chat/app/cli/chat.py
       - name: shellcheck
-        run: shellcheck bootstrap/bootstrap.sh
+        run: shellcheck bootstrap/bootstrap.sh poc-10-agentcore-evals/scripts/build.sh poc-12-multi-agent-a2a/build.sh
       - name: cfn-lint
         run: pip install -q cfn-lint && cfn-lint --regions ap-south-1 -- bootstrap/bootstrap-cfn.yaml
 

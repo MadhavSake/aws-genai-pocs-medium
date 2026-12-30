@@ -1,0 +1,4 @@
+strands-agents==1.61.1
+mcp==1.30.0
+starlette==1.11.2
+uvicorn==0.58.0

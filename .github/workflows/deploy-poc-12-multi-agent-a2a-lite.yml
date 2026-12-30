@@ -1,0 +1,26 @@
+name: deploy poc-12-multi-agent-a2a lite
+
+# Manual only. apply = deploy + 8 checks; test = checks only; destroy = remove everything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [plan, apply, test, destroy]
+        default: plan
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: poc-12-multi-agent-a2a-lite
+  cancel-in-progress: false
+
+jobs:
+  stack:
+    uses: ./.github/workflows/_lite-stack.yml
+    with:
+      poc: poc-12-multi-agent-a2a
+      action: ${{ inputs.action }}

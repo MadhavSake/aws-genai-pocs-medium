@@ -1,0 +1,11 @@
+{
+  "comment": "Minimum average score (0-1) per evaluator. Set from live runs on 2026-12-30: good prompt 0.94-1.0, bad prompt 0.71-0.80 on Correctness, GoalSuccessRate and Trajectory. The tool evaluators did not separate the two prompts.",
+  "min_average": {
+    "Builtin.Correctness": 0.9,
+    "Builtin.GoalSuccessRate": 0.9,
+    "Builtin.ToolSelectionAccuracy": 0.8,
+    "Builtin.ToolParameterAccuracy": 0.8,
+    "Builtin.TrajectoryAnyOrderMatch": 0.9
+  },
+  "max_failed_calls_ratio": 0.05
+}

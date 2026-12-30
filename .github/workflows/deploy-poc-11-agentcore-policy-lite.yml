@@ -1,0 +1,33 @@
+name: deploy poc-11-agentcore-policy lite
+
+# Manual only. apply = deploy + 12 checks; test = checks only; destroy = remove everything.
+# mode LOG_ONLY shows what the policies would do without blocking anything.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [plan, apply, test, destroy]
+        default: plan
+      mode:
+        description: "Policy enforcement"
+        type: choice
+        options: [ENFORCE, LOG_ONLY]
+        default: ENFORCE
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: poc-11-agentcore-policy-lite
+  cancel-in-progress: false
+
+jobs:
+  stack:
+    uses: ./.github/workflows/_lite-stack.yml
+    with:
+      poc: poc-11-agentcore-policy
+      action: ${{ inputs.action }}
+      tf_vars: enforcement_mode=${{ inputs.mode }}

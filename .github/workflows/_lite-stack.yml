@@ -1,0 +1,94 @@
+name: _lite-stack (reusable)
+
+# Shared by POC 11, 12 and 13: plan / apply / test / destroy one Terraform stack.
+# <poc>/build.sh (optional) runs before plan; <poc>/check.sh runs after apply and for "test".
+
+on:
+  workflow_call:
+    inputs:
+      poc: { type: string, required: true }
+      action: { type: string, required: true }
+      tf_vars: { type: string, default: "" } # lines of NAME=value
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  ACTION: ${{ inputs.action }}
+
+jobs:
+  run:
+    name: ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: ${{ inputs.poc }}/lite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-lite-${{ github.run_id }}
+          aws-region: ${{ env.REGION }}
+          mask-aws-account-id: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.10"
+          terraform_wrapper: false
+
+      - name: Terraform variables
+        env:
+          TF_VARS: ${{ inputs.tf_vars }}
+        run: |
+          while IFS='=' read -r k v; do
+            if [ -n "$k" ]; then echo "TF_VAR_$k=$v" >> "$GITHUB_ENV"; fi
+          done <<< "$TF_VARS"
+
+      - name: Build
+        if: env.ACTION != 'test'
+        run: if [ -f ../build.sh ]; then bash ../build.sh; fi
+
+      - name: terraform init
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=${{ inputs.poc }}/lite/terraform.tfstate" \
+            -backend-config="region=${REGION}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: terraform plan
+        if: env.ACTION != 'test'
+        run: |
+          set -o pipefail
+          if [ "$ACTION" = "destroy" ]; then DESTROY="-destroy"; else DESTROY=""; fi
+          terraform plan $DESTROY -no-color -out=tfplan | tee plan.log
+          echo "::notice title=Plan (${ACTION})::$(grep -E '^(Plan:|No changes)' plan.log | tail -1)"
+
+      - name: terraform apply
+        if: env.ACTION == 'apply' || env.ACTION == 'destroy'
+        run: |
+          set -o pipefail
+          if ! terraform apply -no-color tfplan 2>&1 | tee apply.log; then
+            awk '/^Error: /{if(b)print b; b=$0; n=14; next} n>0{gsub(/^ +/,""); if($0!="")b=b" | "$0; n--} END{if(b)print b}' apply.log \
+              | head -n 8 | while IFS= read -r line; do echo "::error title=terraform apply::${line:0:900}"; done
+            exit 1
+          fi
+
+      - name: Check
+        if: env.ACTION == 'apply' || env.ACTION == 'test'
+        run: |
+          pip install --quiet --disable-pip-version-check boto3==1.45.10
+          CODE=0
+          bash ../check.sh || CODE=$?
+          if [ -f result.md ]; then cat result.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$CODE"

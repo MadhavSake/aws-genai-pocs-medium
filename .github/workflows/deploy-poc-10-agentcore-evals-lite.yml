@@ -1,0 +1,226 @@
+name: deploy poc-10-agentcore-evals lite
+
+# Manual only (no run on push). Actions tab -> "Run workflow":
+#   plan       show changes
+#   apply      build the agent zip, deploy, ingest the docs, 3-scenario smoke evaluation
+#   eval       all scenarios with the normal prompt; fails when a score is below evals/thresholds.json
+#   eval-bad   all scenarios with a deliberately worse prompt; succeeds only if the gate catches it
+#   destroy    remove everything (run the inventory workflow afterwards)
+# Nothing here changes account-level settings (Transaction Search, Bedrock invocation logging).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to run"
+        type: choice
+        options: [plan, apply, eval, eval-bad, destroy]
+        default: plan
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: poc-10-agentcore-evals-lite
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  STATE_KEY: poc-10-agentcore-evals/lite/terraform.tfstate
+  ACTION: ${{ inputs.action }}
+  REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+jobs:
+  terraform:
+    name: ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: poc-10-agentcore-evals/lite
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repository variables
+        id: vars
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          if [ -z "$ROLE" ] || [ -z "$BUCKET" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::AWS_DEPLOY_ROLE_ARN / TF_STATE_BUCKET repo variables are not set. Skipping."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.vars.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: gha-poc010-lite-${{ github.run_id }}
+          aws-region: ${{ env.REGION }}
+
+      - name: Preflight - models
+        if: steps.vars.outputs.configured == 'true' && env.ACTION != 'destroy'
+        env:
+          OVERRIDE: ${{ vars.BEDROCK_AGENT_MODEL_ID }}
+        run: |
+          MODEL_ID="${OVERRIDE:-$(sed -n '/variable "agent_model_id"/,/^}/s/.*default *= *"\(.*\)".*/\1/p' variables.tf)}"
+          EMBED_ID=$(sed -n '/variable "embedding_model_id"/,/^}/s/.*default *= *"\(.*\)".*/\1/p' variables.tf)
+          FOUNDATION_ID=$(echo "$MODEL_ID" | sed -E 's/^(us|eu|apac|au|jp|ca|in|global|us-gov)\.//')
+
+          if aws bedrock get-inference-profile --region "$REGION" --inference-profile-identifier "$MODEL_ID" >/dev/null 2>&1; then
+            echo "OK: agent model profile $MODEL_ID"
+          else
+            echo "::error::Inference profile $MODEL_ID not found in $REGION. Set repo variable BEDROCK_AGENT_MODEL_ID."
+            exit 1
+          fi
+          if aws bedrock get-foundation-model --region "$REGION" --model-identifier "$EMBED_ID" >/dev/null 2>&1; then
+            echo "OK: embedding model $EMBED_ID"
+          else
+            echo "::error::Embedding model $EMBED_ID is not offered in $REGION."
+            exit 1
+          fi
+
+          # Access (not just availability). Agent answers and ingestion fail without it.
+          ALL_AUTH=true
+          for M in "$FOUNDATION_ID" "$EMBED_ID"; do
+            AUTH=$(aws bedrock get-foundation-model-availability --region "$REGION" --model-id "$M" \
+              --query authorizationStatus --output text 2>/dev/null || echo UNKNOWN)
+            echo "::notice title=Bedrock authorization $M::$AUTH"
+            if [ "$AUTH" != "AUTHORIZED" ]; then
+              ALL_AUTH=false
+              echo "::warning::$M is $AUTH. Infrastructure and tools deploy, but ingestion and agent answers will fail until Bedrock access is enabled."
+            fi
+          done
+
+          echo "MODELS_AUTHORIZED=$ALL_AUTH" >> "$GITHUB_ENV"
+          echo "TF_VAR_agent_model_id=$MODEL_ID" >> "$GITHUB_ENV"
+          echo "TF_VAR_agent_foundation_model_id=$FOUNDATION_ID" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v5
+        if: steps.vars.outputs.configured == 'true'
+        with:
+          python-version: "3.13"
+
+      # Terraform reads the package on destroy too.
+      - name: Build agent zip
+        if: steps.vars.outputs.configured == 'true' && env.ACTION != 'eval' && env.ACTION != 'eval-bad'
+        working-directory: poc-10-agentcore-evals
+        run: |
+          scripts/build.sh
+          echo "::notice title=Agent package::$(unzip -l lite/.build/agent.zip | tail -1 | awk '{printf "%d files, %.0f MB unzipped", $2, $1/1e6}'), md5 $(md5sum lite/.build/agent.zip | cut -c1-12)"
+
+      - uses: hashicorp/setup-terraform@v3
+        if: steps.vars.outputs.configured == 'true'
+        with:
+          terraform_version: "~1.10"
+          terraform_wrapper: false
+
+      - name: terraform init
+        if: steps.vars.outputs.configured == 'true'
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="key=${STATE_KEY}" \
+            -backend-config="region=${REGION}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+
+      - name: terraform plan
+        if: steps.vars.outputs.configured == 'true' && env.ACTION != 'eval' && env.ACTION != 'eval-bad'
+        run: |
+          set -o pipefail
+          if [ "$ACTION" = "destroy" ]; then DESTROY="-destroy"; else DESTROY=""; fi
+          terraform plan $DESTROY -no-color -out=tfplan | tee plan.log
+          echo "::notice title=Plan (${ACTION})::$(grep -E '^(Plan:|No changes)' plan.log | tail -1)"
+          {
+            echo "### Terraform plan (${ACTION})"
+            echo '```'
+            grep -E '^(Plan:|No changes|  # )' plan.log | tail -n 60
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: terraform apply
+        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'destroy')
+        run: |
+          set -o pipefail
+          if ! terraform apply -no-color tfplan 2>&1 | tee apply.log; then
+            awk '/^Error: /{n=16} n>0{print; n--}' apply.log | paste -sd'|' - | tr '|' '\n' \
+              | awk 'BEGIN{b=""} /^Error: /{if(b!="")print b; b=$0; next} {gsub(/^ +/,""); if($0!="")b=b" | "$0} END{if(b!="")print b}' \
+              | head -n 10 | while IFS= read -r line; do echo "::error title=terraform apply::${line:0:900}"; done
+            exit 1
+          fi
+
+      - name: Ingest documents
+        if: steps.vars.outputs.configured == 'true' && env.ACTION == 'apply'
+        run: |
+          if [ "${MODELS_AUTHORIZED:-false}" != "true" ]; then
+            echo "::error title=Ingestion::The embedding model is not authorized for this account."
+            exit 1
+          fi
+          KB=$(terraform output -raw knowledge_base_id)
+          DS=$(terraform output -raw data_source_id)
+          JOB=$(aws bedrock-agent start-ingestion-job --region "$REGION" \
+            --knowledge-base-id "$KB" --data-source-id "$DS" \
+            --query ingestionJob.ingestionJobId --output text)
+          echo "Ingestion job $JOB"
+          for _ in $(seq 1 60); do
+            STATUS=$(aws bedrock-agent get-ingestion-job --region "$REGION" --knowledge-base-id "$KB" \
+              --data-source-id "$DS" --ingestion-job-id "$JOB" --query ingestionJob.status --output text)
+            case "$STATUS" in COMPLETE|FAILED|STOPPED) break ;; esac
+            sleep 10
+          done
+          JOBJSON=$(aws bedrock-agent get-ingestion-job --region "$REGION" --knowledge-base-id "$KB" \
+            --data-source-id "$DS" --ingestion-job-id "$JOB" --output json)
+          STATS=$(echo "$JOBJSON" | jq -c .ingestionJob.statistics)
+          echo "::notice title=Ingestion $STATUS::$STATS"
+          {
+            echo "### Ingestion: $STATUS"
+            echo '```json'
+            echo "$JOBJSON" | jq '.ingestionJob | {status, statistics, failureReasons}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "$JOBJSON" | jq -r '.ingestionJob.failureReasons[]?' | head -5 \
+            | while IFS= read -r line; do echo "::error title=Ingestion failure::${line:0:900}"; done
+          FAILED_DOCS=$(echo "$STATS" | jq '.numberOfDocumentsFailed // 0')
+          [ "$STATUS" = "COMPLETE" ] && [ "$FAILED_DOCS" -eq 0 ] || exit 1
+
+      # Spans come back in the agent's response and go straight to the Evaluate API.
+      - name: Evaluate the agents
+        if: steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'eval' || env.ACTION == 'eval-bad')
+        run: |
+          ARN=$(terraform output -raw agent_runtime_arn)
+          echo "::add-mask::$ARN"
+          pip install --quiet --disable-pip-version-check boto3==1.45.10
+          ARGS=()
+          VARIANT=good
+          case "$ACTION" in
+            apply)    ARGS+=(--limit 3) ;;
+            eval-bad) VARIANT=bad; ARGS+=(--expect-fail) ;;
+          esac
+          CODE=0
+          python ../evals/run_eval.py --runtime-arn "$ARN" --region "$REGION" --variant "$VARIANT" --out ../results "${ARGS[@]}" || CODE=$?
+          cat "../results/$VARIANT.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Evaluation $VARIANT::$(jq -c '.summary | {passed, broken, failed_calls, calls, averages: (.averages | map_values(.average))}' "../results/$VARIANT.json")"
+          jq -r '.scenarios[] | .id as $i | .errors[]? | "\($i) \(.evaluator): \(.message)"' "../results/$VARIANT.json" | head -5 \
+            | while IFS= read -r line; do echo "::warning title=Evaluation error::${line:0:600}"; done
+          if [ "$ACTION" = "apply" ]; then
+            # Three scenarios are too few for the quality gate: the smoke test only needs a clean run.
+            [ "$(jq '.summary.failed_calls == 0 and .summary.calls > 0' "../results/$VARIANT.json")" = "true" ] || exit 1
+          else
+            exit "$CODE"
+          fi
+
+      - name: Save results
+        if: always() && steps.vars.outputs.configured == 'true' && (env.ACTION == 'apply' || env.ACTION == 'eval' || env.ACTION == 'eval-bad')
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-${{ inputs.action }}
+          path: poc-10-agentcore-evals/results
+          retention-days: 30
+          if-no-files-found: ignore

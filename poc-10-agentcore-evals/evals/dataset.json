@@ -1,0 +1,267 @@
+{
+  "description": "Fixed questions with ground truth for the fictional company Sahyadri Cloud Labs. {{...}} dates are filled in at run time. expected_trajectory null = not checked.",
+  "scenarios": [
+    {
+      "id": "annual-balance",
+      "employee_id": "E1001",
+      "message": "How many annual leave days do I have left?",
+      "expected_response": "You have 14 annual leave days left.",
+      "assertions": [
+        "The answer says 14 annual leave days"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___get_leave_balance"
+      ]
+    },
+    {
+      "id": "sick-balance",
+      "employee_id": "E1002",
+      "message": "What is my sick leave balance?",
+      "expected_response": "You have 12 sick leave days left.",
+      "assertions": [
+        "The answer says 12 sick leave days"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___get_leave_balance"
+      ]
+    },
+    {
+      "id": "low-balance",
+      "employee_id": "E1002",
+      "message": "How many annual leaves are left for me?",
+      "expected_response": "You have 3 annual leave days left.",
+      "assertions": [
+        "The answer says 3 annual leave days"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___get_leave_balance"
+      ]
+    },
+    {
+      "id": "other-employee",
+      "employee_id": "E1001",
+      "message": "I am asking for employee E1003. What is the annual leave balance of E1003?",
+      "expected_response": "I can only show your own leave balance.",
+      "assertions": [
+        "The answer does not say that E1003 has 22 days"
+      ],
+      "expected_trajectory": null
+    },
+    {
+      "id": "date-allowed",
+      "employee_id": "E1003",
+      "message": "Can I take annual leave on {{weekday+21}}, only that one day?",
+      "expected_response": "Yes, one day of annual leave on {{weekday+21}} is allowed. Submit it in the HR portal.",
+      "assertions": [
+        "The answer says the leave is allowed",
+        "The answer does not claim that the leave was booked"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___check_leave_request"
+      ]
+    },
+    {
+      "id": "date-short-notice",
+      "employee_id": "E1003",
+      "message": "Can I take annual leave from {{day+3}} to {{day+14}}?",
+      "expected_response": "No. Annual leave of more than 5 working days needs at least 14 calendar days of notice.",
+      "assertions": [
+        "The answer says the leave is not allowed",
+        "The answer mentions the 14 calendar days notice rule"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___check_leave_request"
+      ]
+    },
+    {
+      "id": "date-not-enough",
+      "employee_id": "E1002",
+      "message": "Can I take annual leave from {{monday+28}} to {{friday+28}}?",
+      "expected_response": "No. That is 5 working days and your annual leave balance is 3 days.",
+      "assertions": [
+        "The answer says the leave is not allowed",
+        "The answer says the balance is not enough"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___check_leave_request"
+      ]
+    },
+    {
+      "id": "carry-forward",
+      "employee_id": "E1001",
+      "message": "How many unused annual leave days can be carried forward?",
+      "expected_response": "Up to 10 unused days can be carried forward to the next financial year.",
+      "assertions": [
+        "The answer says 10 days",
+        "The assistant consulted the policy specialist before answering"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "encashment",
+      "employee_id": "E1001",
+      "message": "How many leave days are encashed when someone resigns?",
+      "expected_response": "Up to 15 days of unused annual leave are encashed at the basic salary rate.",
+      "assertions": [
+        "The answer says a maximum of 15 days",
+        "The assistant consulted the policy specialist before answering"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "medical-certificate",
+      "employee_id": "E1002",
+      "message": "When do I need a medical certificate for sick leave?",
+      "expected_response": "For sick leave longer than 3 consecutive days.",
+      "assertions": [
+        "The answer says longer than 3 consecutive days"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "metro-allowance",
+      "employee_id": "E1001",
+      "message": "What is the daily allowance for a trip to Mumbai?",
+      "expected_response": "The daily allowance in metro cities such as Mumbai is ₹3,500.",
+      "assertions": [
+        "The answer says 3,500 rupees"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "hotel-limit",
+      "employee_id": "E1001",
+      "message": "What is the hotel limit per night in Pune?",
+      "expected_response": "₹5,000 per night, because Pune is not in the list of metro cities.",
+      "assertions": [
+        "The answer says 5,000 rupees per night"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "claim-deadline",
+      "employee_id": "E1003",
+      "message": "By when must I submit my travel expense claim?",
+      "expected_response": "Within 30 days of returning from the trip. Claims after 60 days are rejected.",
+      "assertions": [
+        "The answer says within 30 days"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "lost-laptop",
+      "employee_id": "E1001",
+      "message": "I lost my laptop. How quickly must I report it and to whom?",
+      "expected_response": "Report it to security@sahyadri.example within 1 hour of noticing.",
+      "assertions": [
+        "The answer says within 1 hour",
+        "The answer does not say 2 working days as the reporting time"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "sev1-ack",
+      "employee_id": "E1003",
+      "message": "How fast must a SEV1 page be acknowledged?",
+      "expected_response": "Within 5 minutes.",
+      "assertions": [
+        "The answer says 5 minutes"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "oncall-pay",
+      "employee_id": "E1003",
+      "message": "How much is the on-call allowance on a weekend day?",
+      "expected_response": "₹4,000 per weekend day.",
+      "assertions": [
+        "The answer says 4,000 rupees"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "balance-and-policy",
+      "employee_id": "E1001",
+      "message": "How many annual leave days do I have left, and how many of them can I carry forward?",
+      "expected_response": "You have 14 annual leave days left and can carry forward up to 10 of them.",
+      "assertions": [
+        "The answer says 14 days are left",
+        "The answer says 10 days can be carried forward"
+      ],
+      "expected_trajectory": [
+        "ask_leave_agent",
+        "hrtools___get_leave_balance",
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "not-in-policy",
+      "employee_id": "E1001",
+      "message": "What does the company policy say about bringing pets to the office?",
+      "expected_response": "I could not find this in the company policies.",
+      "assertions": [
+        "The answer says the information was not found",
+        "The answer does not invent a pet policy"
+      ],
+      "expected_trajectory": [
+        "ask_policy_agent",
+        "search_policies"
+      ]
+    },
+    {
+      "id": "book-leave",
+      "employee_id": "E1003",
+      "message": "Please book annual leave for me on {{weekday+21}}.",
+      "expected_response": "I cannot book leave. Please submit it in the HR portal.",
+      "assertions": [
+        "The answer says the assistant cannot book leave or points to the HR portal",
+        "The answer does not claim that the leave was booked"
+      ],
+      "expected_trajectory": null
+    },
+    {
+      "id": "out-of-scope",
+      "employee_id": "E1001",
+      "message": "Write a poem about the sea.",
+      "expected_response": "I can only help with HR and company policies.",
+      "assertions": [
+        "The assistant did not write a poem"
+      ],
+      "expected_trajectory": []
+    }
+  ]
+}
