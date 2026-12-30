@@ -1,0 +1,312 @@
+# Rendered with envsubst (workflow or KUBECTL.md). Variables:
+#   NAMESPACE SERVICE_ACCOUNT IMAGE HISTORY_TABLE AWS_REGION HISTORY_TTL_DAYS APP_VERSION
+#   OLLAMA_IMAGE CHAT_MODEL EMBED_MODEL LLM_PROVIDER BEDROCK_MODEL_ID
+# The access key Secret (rag-chat-key) is created from SSM, not stored here.
+#
+#   Internet -> ALB -> chat (Node.js, RAG) -> ollama (model server on the tainted llm node)
+#                        \-> DynamoDB history (Pod Identity)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${NAMESPACE}
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# =============================================================================
+# Model server: Ollama on CPU (Graviton). Models are pulled by an init container
+# into an emptyDir, so every new pod downloads them again (~2 GB, 1-3 minutes).
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  namespace: ${NAMESPACE}
+  labels: { app: ollama }
+spec:
+  replicas: 1
+  strategy: { type: Recreate } # one llm node, no room for two copies
+  selector:
+    matchLabels: { app: ollama }
+  template:
+    metadata:
+      labels: { app: ollama }
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: { poc10/pool: llm }
+      tolerations:
+        - { key: poc10/llm, operator: Equal, value: "true", effect: NoSchedule }
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: pull-models
+          image: ${OLLAMA_IMAGE}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              ollama serve >/tmp/serve.log 2>&1 &
+              SERVER=$!
+              for i in $(seq 1 60); do ollama list >/dev/null 2>&1 && break; sleep 1; done
+              echo "pulling $CHAT_MODEL and $EMBED_MODEL"
+              ollama pull "$CHAT_MODEL"
+              ollama pull "$EMBED_MODEL"
+              ollama list
+              kill "$SERVER"
+          env:
+            - { name: HOME, value: /data }
+            - { name: OLLAMA_MODELS, value: /data/models }
+            - { name: TMPDIR, value: /tmp }
+            - { name: CHAT_MODEL, value: "${CHAT_MODEL}" }
+            - { name: EMBED_MODEL, value: "${EMBED_MODEL}" }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts: &ollamaMounts
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      containers:
+        - name: ollama
+          image: ${OLLAMA_IMAGE}
+          args: ["serve"]
+          ports:
+            - { name: http, containerPort: 11434 }
+          env:
+            - { name: HOME, value: /data }
+            - { name: OLLAMA_MODELS, value: /data/models }
+            - { name: TMPDIR, value: /tmp }
+            - { name: OLLAMA_HOST, value: "0.0.0.0:11434" }
+            - { name: OLLAMA_KEEP_ALIVE, value: "-1" } # keep models in memory
+            - { name: OLLAMA_CONTEXT_LENGTH, value: "4096" }
+            - { name: OLLAMA_NUM_PARALLEL, value: "1" } # CPU: one answer at a time, others queue
+            - { name: OLLAMA_MAX_LOADED_MODELS, value: "2" } # chat model + embedding model
+          resources:
+            requests: { cpu: 1500m, memory: 3Gi }
+            limits: { memory: 6Gi }
+          readinessProbe:
+            httpGet: { path: /api/tags, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/tags, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          securityContext: *restricted
+          volumeMounts: *ollamaMounts
+      volumes:
+        - name: data
+          emptyDir: { sizeLimit: 10Gi }
+        - name: tmp
+          emptyDir: { sizeLimit: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  namespace: ${NAMESPACE}
+spec:
+  selector: { app: ollama }
+  ports:
+    - { name: http, port: 11434, targetPort: http }
+---
+# =============================================================================
+# Chat app: retrieval (embeddings via Ollama) + generation (Ollama or Bedrock)
+# =============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ${SERVICE_ACCOUNT}
+  namespace: ${NAMESPACE}
+  # No IRSA annotation: an EKS Pod Identity association (Terraform) links the IAM role.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat
+  namespace: ${NAMESPACE}
+  labels: { app: chat }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app: chat }
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: { app: chat }
+    spec:
+      serviceAccountName: ${SERVICE_ACCOUNT}
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: chat }
+      containers:
+        - name: app
+          image: ${IMAGE}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: HISTORY_TABLE, value: "${HISTORY_TABLE}" }
+            - { name: HISTORY_TTL_DAYS, value: "${HISTORY_TTL_DAYS}" }
+            - { name: AWS_REGION, value: "${AWS_REGION}" }
+            - { name: APP_VERSION, value: "${APP_VERSION}" }
+            - { name: OLLAMA_URL, value: "http://ollama:11434" }
+            - { name: CHAT_MODEL, value: "${CHAT_MODEL}" }
+            - { name: EMBED_MODEL, value: "${EMBED_MODEL}" }
+            - { name: LLM_PROVIDER, value: "${LLM_PROVIDER}" } # ollama | bedrock
+            - { name: BEDROCK_MODEL_ID, value: "${BEDROCK_MODEL_ID}" }
+            - name: ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: rag-chat-key, key: key }
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          # Ready only after the document embeddings are built (needs Ollama).
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              exec: { command: ["sleep", "5"] }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat
+  namespace: ${NAMESPACE}
+spec:
+  selector: { app: chat }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: chat
+  namespace: ${NAMESPACE}
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/group.name: genai-poc10
+    alb.ingress.kubernetes.io/load-balancer-name: genai-poc10-lite-alb
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "10"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    # CPU models can take a while before the first token.
+    alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=180
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=15
+    alb.ingress.kubernetes.io/tags: Project=aws-genai-pocs,POC=poc-08-eks,Stack=lite
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: chat, port: { name: http } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: chat
+  namespace: ${NAMESPACE}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: chat }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: chat
+  namespace: ${NAMESPACE}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: chat }
+---
+# =============================================================================
+# Network policies (enforced by the VPC CNI): deny all ingress, then allow
+#   anyone (the ALB) -> chat:8080, and chat -> ollama:11434 only.
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: ${NAMESPACE}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chat-from-anywhere
+  namespace: ${NAMESPACE}
+spec:
+  podSelector:
+    matchLabels: { app: chat }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 8080, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama-from-chat-only
+  namespace: ${NAMESPACE}
+spec:
+  podSelector:
+    matchLabels: { app: ollama }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: chat }
+      ports:
+        - { port: 11434, protocol: TCP }

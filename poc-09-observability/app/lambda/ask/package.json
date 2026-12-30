@@ -1,0 +1,9 @@
+{
+  "name": "genai-poc09-ask",
+  "private": true,
+  "type": "module",
+  "description": "POC 09 RAG Lambda. The Bedrock clients come from the Lambda runtime; only the X-Ray SDK is bundled.",
+  "dependencies": {
+    "aws-xray-sdk-core": "^3.10.0"
+  }
+}

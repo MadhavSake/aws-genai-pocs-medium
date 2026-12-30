@@ -22,6 +22,8 @@ jobs:
           - poc-05-docs/lite
           - poc-06-voice/lite
           - poc-07-data/lite
+          - poc-08-eks/lite
+          - poc-09-observability/lite
           - poc-10-agentcore-evals/lite
           - poc-11-agentcore-policy/lite
           - poc-12-multi-agent-a2a/lite
@@ -112,6 +114,35 @@ jobs:
             && node handler.test.mjs
       - name: poc-07 DuckDB layer builds for linux/arm64
         run: poc-07-data/scripts/build-layer.sh
+      - name: poc-08 RAG app tests (no dependencies needed)
+        run: |
+          for f in poc-08-eks/app/src/*.mjs; do node --check "$f"; done
+          node --test poc-08-eks/app/test/*.test.mjs
+      - name: poc-08 Kubernetes manifests (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          NAMESPACE=poc10 SERVICE_ACCOUNT=rag-chat IMAGE=example.com/chat:ci HISTORY_TABLE=t AWS_REGION=ap-south-1 \
+            HISTORY_TTL_DAYS=7 APP_VERSION=ci OLLAMA_IMAGE=ollama/ollama:ci CHAT_MODEL=qwen3:1.7b \
+            EMBED_MODEL=nomic-embed-text LLM_PROVIDER=ollama BEDROCK_MODEL_ID=m \
+            envsubst < poc-08-eks/k8s/app.yaml > /tmp/app.yaml
+          if grep -n '[$][{]' /tmp/app.yaml; then echo "::error::unrendered variable"; exit 1; fi
+          ./kubeconform -strict -summary /tmp/app.yaml
+      - name: poc-09 lambda syntax
+        run: for f in poc-09-observability/app/lambda/*/index.mjs; do node --check "$f"; done
+      - name: poc-09 ask handler tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-09-observability/app/lambda/ask/index.mjs poc-09-observability/app/web/index.html poc-09-observability/app/test/ask.test.mjs "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-bedrock-agent-runtime @aws-sdk/client-bedrock-runtime \
+            && node ask.test.mjs
+      - name: poc-09 eval tests
+        run: |
+          T=$(mktemp -d)
+          cp poc-09-observability/app/lambda/eval/index.mjs poc-09-observability/app/lambda/eval/golden.json poc-09-observability/app/test/eval.test.mjs "$T/"
+          cd "$T" && npm init -y >/dev/null \
+            && npm install --silent @aws-sdk/client-bedrock-runtime \
+            && node eval.test.mjs
       - name: poc-10 agent team + evaluation runner tests
         run: |
           python -m venv /tmp/venv10

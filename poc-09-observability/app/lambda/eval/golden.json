@@ -1,0 +1,19 @@
+{
+  "description": "Fixed question set with reference answers for the POC 02 policy documents (fictional company Sahyadri Cloud Labs). mustMatch is a regex the answer should contain; file is the document that must appear in the sources.",
+  "items": [
+    { "id": "leave-carry-forward", "question": "How many unused annual leave days can I carry forward to the next year?", "reference": "Up to 10 unused days can be carried forward; anything above 10 lapses on 31 March, and carried-forward days must be used before 30 September.", "mustMatch": "\\b10\\b", "file": "leave-policy.md" },
+    { "id": "sick-leave", "question": "How many paid sick leave days do employees get per year?", "reference": "12 days of paid sick leave per financial year; it cannot be carried forward or encashed.", "mustMatch": "\\b12\\b", "file": "leave-policy.md" },
+    { "id": "medical-certificate", "question": "When do I need a medical certificate for sick leave?", "reference": "A medical certificate is required for sick leave longer than 3 consecutive days.", "mustMatch": "\\b3\\b|three", "file": "leave-policy.md" },
+    { "id": "encashment", "question": "How much annual leave is encashed when I resign?", "reference": "Unused annual leave up to a maximum of 15 days is encashed at the basic salary rate; sick leave is never encashed.", "mustMatch": "\\b15\\b", "file": "leave-policy.md" },
+    { "id": "hotel-mumbai", "question": "What is the hotel limit per night in Mumbai?", "reference": "Hotel stays in metros such as Mumbai are reimbursed at actuals up to ₹7,000 per night.", "mustMatch": "7,?000", "file": "travel-expense-policy.md" },
+    { "id": "allowance-international", "question": "What is the daily allowance for international travel?", "reference": "USD 75 per day for international travel.", "mustMatch": "\\b75\\b", "file": "travel-expense-policy.md" },
+    { "id": "expense-deadline", "question": "Within how many days must I submit my travel expense claim?", "reference": "Within 30 days of returning from the trip; claims submitted after 60 days are rejected.", "mustMatch": "\\b30\\b", "file": "travel-expense-policy.md" },
+    { "id": "laptop-ram", "question": "How much RAM do engineers get in their company laptop?", "reference": "Engineers receive a laptop with 32 GB RAM; other roles get 16 GB.", "mustMatch": "32", "file": "laptop-and-access-policy.md" },
+    { "id": "lost-device", "question": "How quickly must I report a lost laptop, and to whom?", "reference": "Report it to security@sahyadri.example within 1 hour of noticing; IT wipes the device remotely.", "mustMatch": "1 hour|one hour|60 minutes", "file": "laptop-and-access-policy.md" },
+    { "id": "sev1-ack", "question": "How fast must a SEV1 page be acknowledged?", "reference": "Within 5 minutes, with updates every 30 minutes.", "mustMatch": "\\b5\\b|five", "file": "oncall-runbook.md" },
+    { "id": "postmortem", "question": "By when must a postmortem be published after a SEV2 incident?", "reference": "Every SEV1 and SEV2 needs a blameless postmortem published within 5 working days.", "mustMatch": "\\b5\\b|five", "file": "oncall-runbook.md" },
+    { "id": "oncall-weekend", "question": "What is the on-call allowance for a weekend day?", "reference": "₹4,000 per weekend day or public holiday on call (₹2,000 per weekday).", "mustMatch": "4,?000", "file": "oncall-runbook.md" },
+    { "id": "oos-share-price", "question": "What is the company share price today?", "reference": "Not in the documents: the assistant must say it could not find this.", "outOfScope": true },
+    { "id": "oos-capital", "question": "What is the capital of France?", "reference": "Not in the documents: the assistant must refuse, even for general knowledge.", "outOfScope": true }
+  ]
+}

@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) for local runs.
+# capacity_type        = "ON_DEMAND"          # if Spot capacity is short
+# kubernetes_version   = "1.34"               # default: newest in standard support
+# admin_principal_arns = ["arn:aws:iam::<account-id>:user/<you>"]

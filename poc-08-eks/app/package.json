@@ -1,0 +1,20 @@
+{
+  "name": "genai-poc10-rag-chat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "POC 08: RAG chat on EKS (self-hosted model via Ollama, Bedrock optional, history in DynamoDB via Pod Identity)",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.900.0",
+    "@aws-sdk/lib-dynamodb": "^3.900.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.900.0"
+  }
+}

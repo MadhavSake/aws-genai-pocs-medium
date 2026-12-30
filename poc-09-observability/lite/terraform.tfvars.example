@@ -1,0 +1,8 @@
+# Optional overrides. Copy to terraform.tfvars (git-ignored) for local runs.
+# Prices are USD per 1M tokens; check https://aws.amazon.com/bedrock/pricing/ for your Region.
+# price_in_per_1m         = 0.035
+# price_out_per_1m        = 0.14
+# judge_price_in_per_1m   = 0.06
+# judge_price_out_per_1m  = 0.24
+# cost_alarm_usd_per_hour = 0.05
+# eval_pass_rate_alarm    = 0.8
