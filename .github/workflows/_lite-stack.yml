@@ -1,7 +1,8 @@
 name: _lite-stack (reusable)
 
-# Shared by POC 11, 12 and 13: plan / apply / test / destroy one Terraform stack.
-# <poc>/build.sh (optional) runs before plan; <poc>/check.sh runs after apply and for "test".
+# Shared by POC 11, 12 and 14: plan / apply / test / destroy one Terraform stack.
+# <poc>/build.sh (optional) runs before plan; <poc>/check.sh runs after apply and for "test"
+# (input "check" reaches it as $CHECK); <poc>/predestroy.sh (optional) runs before destroy.
 
 on:
   workflow_call:
@@ -9,6 +10,7 @@ on:
       poc: { type: string, required: true }
       action: { type: string, required: true }
       tf_vars: { type: string, default: "" } # lines of NAME=value
+      check: { type: string, default: "" }
 
 permissions:
   id-token: write
@@ -19,6 +21,7 @@ env:
   TF_INPUT: "false"
   REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
   ACTION: ${{ inputs.action }}
+  CHECK: ${{ inputs.check }}
 
 jobs:
   run:
@@ -66,6 +69,14 @@ jobs:
             -backend-config="encrypt=true" \
             -backend-config="use_lockfile=true"
 
+      - name: Before destroy
+        if: env.ACTION == 'destroy'
+        run: |
+          if [ -f ../predestroy.sh ]; then
+            pip install --quiet --disable-pip-version-check boto3==1.45.10
+            bash ../predestroy.sh
+          fi
+
       - name: terraform plan
         if: env.ACTION != 'test'
         run: |
@@ -92,3 +103,12 @@ jobs:
           bash ../check.sh || CODE=$?
           if [ -f result.md ]; then cat result.md >> "$GITHUB_STEP_SUMMARY"; fi
           exit "$CODE"
+
+      - name: Save results
+        if: always() && (env.ACTION == 'apply' || env.ACTION == 'test')
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ inputs.action }}
+          path: ${{ inputs.poc }}/lite/results
+          retention-days: 30
+          if-no-files-found: ignore
