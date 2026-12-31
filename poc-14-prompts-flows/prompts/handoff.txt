@@ -1,0 +1,7 @@
+Write a short hand-off note for the HR team about this employee message.
+Three lines: "Topic:", "What happened:", "What the employee wants:".
+Use only what the message says. Do not promise anything and do not judge who is right.
+
+<message>
+{{message}}
+</message>
