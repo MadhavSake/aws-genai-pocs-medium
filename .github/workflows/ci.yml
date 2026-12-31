@@ -28,6 +28,9 @@ jobs:
           - poc-11-agentcore-policy/lite
           - poc-12-multi-agent-a2a/lite
           - poc-14-prompts-flows/lite
+          - poc-15-advanced-rag/lite
+          - poc-16-cost-latency/lite
+          - poc-17-security-redteam/lite
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
@@ -151,8 +154,14 @@ jobs:
           /tmp/venv10/bin/pytest -q poc-10-agentcore-evals/agent/tests poc-10-agentcore-evals/evals/tests
       - name: poc-11 / poc-12 Python syntax
         run: python -m py_compile modules/governed-gateway/tools/index.py poc-11-agentcore-policy/tests/*.py poc-12-multi-agent-a2a/agent/main.py poc-12-multi-agent-a2a/tests/check.py
-      - name: poc-14 release script tests
-        run: /tmp/venv10/bin/pytest -q poc-14-prompts-flows/tests
+      - name: poc-14 to poc-17 tests
+        run: |
+          /tmp/venv10/bin/pip install -q boto3
+          for p in poc-14-prompts-flows poc-15-advanced-rag poc-16-cost-latency poc-17-security-redteam; do
+            bash -n $p/check.sh
+            if [ -f $p/build.sh ]; then bash $p/build.sh; fi
+            /tmp/venv10/bin/pytest -q $p/tests
+          done
       - name: cli syntax
         run: python -m py_compile poc-01-chat/app/cli/chat.py
       - name: shellcheck

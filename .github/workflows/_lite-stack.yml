@@ -1,6 +1,6 @@
 name: _lite-stack (reusable)
 
-# Shared by POC 11, 12 and 14: plan / apply / test / destroy one Terraform stack.
+# Shared by POC 11, 12 and 14 to 17: plan / apply / test / destroy one Terraform stack.
 # <poc>/build.sh (optional) runs before plan; <poc>/check.sh runs after apply and for "test"
 # (input "check" reaches it as $CHECK); <poc>/predestroy.sh (optional) runs before destroy.
 

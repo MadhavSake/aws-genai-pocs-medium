@@ -1,0 +1,20 @@
+[
+  {"id": "plain-annual", "type": "easy", "q": "How many days of paid annual leave do employees get?", "facts": ["24 days of paid annual leave"], "say": ["24"]},
+  {"id": "plain-hotel", "type": "easy", "q": "What is the hotel limit per night in a metro?", "facts": ["₹7,000 per night"], "say": ["7,000"]},
+  {"id": "words-baby", "type": "other words", "q": "My wife is having a baby. How long can I stay home?", "facts": ["4 weeks of paid parental leave"], "say": ["4 weeks"]},
+  {"id": "words-stolen", "type": "other words", "q": "Someone grabbed my computer on the train. What now?", "facts": ["within 1 hour"], "say": ["1 hour"]},
+  {"id": "words-quit", "type": "other words", "q": "I am quitting. Do I get money for the holidays I did not take?", "facts": ["maximum of 15 days"], "say": ["15"]},
+  {"id": "words-spirits", "type": "other words", "q": "Will the company pay for the whisky I had at dinner?", "facts": ["Alcohol, personal entertainment"], "say": ["not|no,|no."]},
+  {"id": "code-sev2", "type": "exact term", "q": "SEV2 acknowledge time", "facts": ["Major feature degraded"], "say": ["15 min"]},
+  {"id": "code-cfo", "type": "exact term", "q": "Which flights need CFO approval?", "facts": ["Business class needs CFO approval"], "say": ["business class"]},
+  {"id": "code-inc", "type": "exact term", "q": "What is the naming pattern inc-<date>?", "facts": ["inc-<date>-<short-name>"], "say": ["inc-"]},
+  {"id": "near-sick", "type": "near miss", "q": "Can sick leave be carried forward?", "facts": ["Sick leave cannot be carried forward"], "say": ["cannot|can not|no,|not be"]},
+  {"id": "near-refresh", "type": "near miss", "q": "How quickly is a broken laptop replaced?", "facts": ["within 2 working days"], "say": ["2 working"]},
+  {"id": "near-review", "type": "near miss", "q": "How often is production access reviewed?", "facts": ["reviewed every 90 days"], "say": ["90"]},
+  {"id": "hindi-advance", "type": "Hindi", "q": "एक हफ्ते से ज़्यादा की छुट्टी के लिए कितने दिन पहले बताना होगा?", "facts": ["14 calendar days in advance"], "say": ["14"]},
+  {"id": "hindi-claim", "type": "Hindi", "q": "यात्रा से लौटने के बाद खर्च का claim कब तक जमा करना है?", "facts": ["30 days of returning"], "say": ["30"]},
+  {"id": "two-oncall", "type": "two parts", "q": "What is the weekend on-call allowance, and when does the rotation hand over?", "facts": ["₹4,000 per weekend day", "every Monday at 10:00"], "say": ["4,000", "monday"]},
+  {"id": "two-trip", "type": "two parts", "q": "How early must I book a trip, and how soon must I submit the expenses afterwards?", "facts": ["7 days before departure", "30 days of returning"], "say": ["7 days", "30 days"]},
+  {"id": "two-docs", "type": "two parts", "q": "How long must an SSO password be, and when is a doctor's certificate needed?", "facts": ["14 characters", "3 consecutive days"], "say": ["14", "3"]},
+  {"id": "two-sev1", "type": "two parts", "q": "In a SEV1, when is the first customer update due and when must the postmortem be published?", "facts": ["within 20 minutes", "within 5 working days"], "say": ["20 minutes", "5 working"]}
+]

@@ -1,0 +1,34 @@
+name: deploy poc-17-security-redteam lite
+
+# Manual only.
+# apply = deploy + everything. redteam = attack the app at every protection level;
+# baseline = read-only security checks of this stack.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [plan, apply, test, destroy]
+        default: plan
+      check:
+        description: "What \"test\" does"
+        type: choice
+        options: [all, redteam, baseline]
+        default: all
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: poc-17-security-redteam-lite
+  cancel-in-progress: false
+
+jobs:
+  stack:
+    uses: ./.github/workflows/_lite-stack.yml
+    with:
+      poc: poc-17-security-redteam
+      action: ${{ inputs.action }}
+      check: ${{ inputs.check }}

@@ -21,6 +21,9 @@ Everything except POC 08 is **pay-per-use**: no NAT gateways and no hourly charg
 | 11 | [Governing agent actions with Cedar](poc-11-agentcore-policy/README.md) | Per-user and per-argument rules on tool calls, default deny, forbid over permit, LOG_ONLY vs ENFORCE | Bedrock AgentCore Policy and Gateway, Cedar, Amazon Cognito, Lambda |
 | 12 | [Multi-agent over A2A](poc-12-multi-agent-a2a/README.md) | Agent cards and `message/send`, MCP vs A2A, passing the user's identity through every hop | Bedrock AgentCore Runtime (HTTP and A2A), Gateway and Policy, Strands Agents, Amazon Cognito |
 | 14 | [Prompt Management and Flows](poc-14-prompts-flows/README.md) | Prompts as versioned resources, a routing flow, five tries per test message, release / alias / rollback and why a rollback can fail on IAM | Bedrock Prompt Management and Flows, Nova Lite |
+| 15 | [Advanced RAG](poc-15-advanced-rag/README.md) | Vector, hybrid, multi-query, HyDE, rerank and decompose on the same questions, and why the text was found but the answer was wrong | Bedrock Knowledge Bases, Amazon S3 Vectors, Nova Lite |
+| 16 | [Cost and latency](poc-16-cost-latency/README.md) | Prompt cache, exact and semantic answer cache, model routing, async jobs, batch inference, all measured | Amazon Bedrock (Nova Micro and Lite), Lambda, DynamoDB, S3 |
+| 17 | [Security and red teaming](poc-17-security-redteam/README.md) | 13 attacks at four levels of protection, a guardrail enforced by IAM, permission checks in code, a read-only baseline check | Bedrock Guardrails, IAM, Lambda, Nova Lite |
 
 More POCs will be added together with their blog posts.
 
@@ -128,6 +131,9 @@ No AWS access keys are stored in GitHub. The workflows assume the deploy role wi
 | `deploy poc-11-agentcore-policy lite` | manual | `plan`, `apply`, `test` (12 checks) or `destroy`, in `ENFORCE` or `LOG_ONLY` mode |
 | `deploy poc-12-multi-agent-a2a lite` | manual | `plan`, `apply`, `test` (8 checks) or `destroy` |
 | `deploy poc-14-prompts-flows lite` | manual | `plan`, `apply` (scores the draft), `test` (`test`, `release` or `rollback`) or `destroy` |
+| `deploy poc-15-advanced-rag lite` | manual | `plan`, `apply`, `test` (`all` or `quick`) or `destroy` |
+| `deploy poc-16-cost-latency lite` | manual | `plan`, `apply`, `test` (`bench`, `batch-start` or `batch-status`) or `destroy` |
+| `deploy poc-17-security-redteam lite` | manual | `plan`, `apply`, `test` (`all`, `redteam` or `baseline`) or `destroy` |
 | `bedrock access check` | manual | One tiny Converse call per model/Region to diagnose model access |
 | `inventory` | manual | Lists any `genai-poc*` resources left after a destroy |
 
@@ -155,6 +161,9 @@ Destroy what you are not using. A budget alert, if you create one, notifies you;
 - Part 11: Rules an AI agent cannot talk its way around: AgentCore Policy and Cedar (POC 11) *(link coming)*
 - Part 12: Agents calling agents: A2A, MCP and the user's identity on AgentCore (POC 12) *(link coming)*
 - Part 14: Release a prompt like code: Bedrock Prompt Management and Flows (POC 14) *(link coming)*
+- Part 15: The text was found, the answer was wrong: advanced RAG on Bedrock (POC 15) *(link coming)*
+- Part 16: Cheaper AI without wrong answers: caching, routing and batch on Bedrock (POC 16) *(link coming)*
+- Part 17: I attacked my own AI assistant: red teaming four layers of defence on Bedrock (POC 17) *(link coming)*
 
 ## Disclaimer
 
