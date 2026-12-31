@@ -1,7 +1,7 @@
 """Six ways to find the right text. Pure Python: search and model calls are passed in, so tests need no AWS.
 
     vector      embed the question, nearest chunks (the baseline)
-    hybrid      vector + BM25 keyword search, merged with reciprocal rank fusion (S3 Vectors has no keyword search)
+    hybrid      vector + BM25 keyword search, merged with reciprocal rank fusion (BM25 runs in the client)
     multiquery  a model writes other wordings, all result lists are merged
     hyde        a model writes a made-up answer, and that text is used for the vector search
     rerank      hybrid finds 10, a model puts the best 3 first

@@ -20,8 +20,8 @@ A two-part question counts as found only if **both** facts are in the top 3.
 **hit@k**: the needed text is in the first k results. **MRR**: 1 for place one, 1/2 for place two, 1/3 for place three, averaged.
 
 ## Why it is built this way
-- **S3 Vectors has no keyword search**, so BM25 runs in the client. With OpenSearch Serverless you would set
-  `overrideSearchType = HYBRID` instead, but it has a fixed hourly cost.
+- **BM25 runs in the client.** Since 16 November 2026 S3 Vectors has its own full-text (BM25) and hybrid search. This POC
+  does not use it: the index has no full-text key. A good exercise is to switch to it and compare.
 - **The Bedrock rerank models are not offered in Mumbai** (AWS docs, Dec 2026). A small prompt does the reranking.
 - **Reciprocal rank fusion** merges lists by position, because vector and BM25 scores have different scales.
 
